@@ -1,52 +1,24 @@
-# bp-service-template
+# bp-reports
 
-Starting point for every Bar Praza service. Express 5 on `@barpraza/service-kit`, MySQL 8.4, tests on real containers. Node 22, ESM, pnpm.
+Reports of Bar Praza. Reads order and payment events from RabbitMQ and keeps one row per order in ClickHouse (`analytics.order_facts`). Serves `GET /api/v1/reports/today` (permission `reports.view`).
 
-## Start a new service
+## How it works
 
-1. On GitHub choose **Use this template** and create `bp-<name>`.
-2. `sh scripts/init.sh bp-<name>` renames the package to `@barpraza/bp-<name>`, sets `SERVICE_NAME`, `DB_NAME` and `DB_USER` in `.env.example`, and writes `openapi.link` with the path of the service contract in `@barpraza/contracts`.
-3. Copy `.env.example` to `.env`. The DB password is read from the Docker secret `db_password` (`make secrets` in bp-platform writes the dev ones).
+1. The consumer listens on the queue `reports.events`, bound to `order.*`, `payment.succeeded` and `payment.refunded`. The MySQL inbox makes each message count once.
+2. Each event is merged into the order's state in MySQL (`order_states`, row locked in the inbox transaction). The status follows the newest event time, so late or repeated events change nothing.
+3. The merged row is written whole to `analytics.order_facts`, a `ReplacingMergeTree(version)` ordered by `(venue_id, order_id)`. Reads use `FINAL`.
+4. The business day is the Madrid date, and the night until 02:00 belongs to the day before, as in bp-ordering.
 
-## Layout
+`GET /reports/today` reports the counts by status, the revenue (cancelled orders left out, also when cancelled after collection), the app sales, the average ticket, and `app_vs_whatsapp`, which stays `pending` until the WhatsApp count was entered on each of the last 7 days (`analytics.channel_tallies`).
 
-| Folder               | Holds                                                                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domain`         | Entities and rules, no framework code.                                                                                                                         |
-| `src/application`    | Use cases.                                                                                                                                                     |
-| `src/infrastructure` | MySQL repositories and other adapters.                                                                                                                         |
-| `src/http`           | Routes. `GET /v1/ping` is the sample.                                                                                                                          |
-| `src/ports`          | Interfaces the use cases need (mailer, storage…).                                                                                                              |
-| `src/consumers`      | RabbitMQ event consumers.                                                                                                                                      |
-| `migrations`         | `NNNN_name.sql` and `down/NNNN_name.down.sql`. `0001_init.sql` has the `outbox` and `inbox` tables, `0002_idempotency_keys.sql` the table `idempotent()` uses. |
+Bar and table tickets publish no `order.created`: they count from their first status event, and their revenue from `order.collected`.
 
-`src/main.ts` loads the config, creates the pool, calls `createService()` through `buildApp()` and listens for shutdown. `/healthz`, `/api/health-check` and `/readyz` come from service-kit; `/readyz` answers 503 when MySQL or RabbitMQ does not answer. Wrap a POST route in `idempotent(pool, scope, handler)` to make it safe to retry with an `Idempotency-Key`.
+## Run
 
-## Registry
+| Command                   | Does                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `pnpm migrate up`         | MySQL migrations in `migrations/`                                                  |
+| `pnpm migrate:clickhouse` | ClickHouse migrations in `clickhouse/` (`migrate:clickhouse:dev` runs from source) |
+| `pnpm test`               | Tests on real MySQL, RabbitMQ and ClickHouse containers                            |
 
-`@barpraza/*` packages come from Verdaccio (`.npmrc`). Start it with `docker compose up -d verdaccio` in bp-platform.
-
-## Run the tests (Docker only)
-
-```bash
-sh scripts/docker-test.sh "pnpm coverage"
-```
-
-The script joins the bp-platform network to reach Verdaccio, mounts the Docker socket for Testcontainers and runs install and the command in `node:22-alpine`. Coverage must stay at 98%.
-
-## Build the image
-
-```bash
-docker build --target runtime -t bp-<name> .
-docker build --target dev -t bp-<name>-dev .
-```
-
-`dev` runs `tsx watch` for hot reload with the repo bind-mounted. `runtime` runs as user `node`, has a `HEALTHCHECK` on `/readyz` and contains no `.env`. The registry defaults to `http://host.docker.internal:4873`; override with `--build-arg NPM_REGISTRY=...`.
-
-## CI
-
-`.github/workflows/ci.yml` calls the shared `service-ci.yml` of bp-platform on every pull request and push to `dev` and `main`. It needs the repo secret `BP_READ_TOKEN` (read access to bp-platform and bp-shared). The gate runs `pnpm lint`, `pnpm typecheck`, `pnpm format:check` and `pnpm test:ci`, the contract diff and the image checks. See docs/ci.md in bp-platform. Run the same scripts in Docker with `sh scripts/docker-test.sh "pnpm test:ci"`.
-
-## Open points
-
-- `GET /v1/ping` is not in `@barpraza/contracts`, so the sample test does not call `expectMatchesOpenApi`. A real route must be in the service OpenAPI file and checked in its test.
+Settings: the common ones of `@barpraza/service-kit`, plus `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `JWKS_URL`, `JWT_ISSUER` and `VALKEY_URL`. See `.env.example`.

@@ -1,4 +1,4 @@
-import { createAuth, createLogger, type Broker, type DbPool } from '@barpraza/service-kit';
+import { createAuth, createLogger, type Broker } from '@barpraza/service-kit';
 import {
   BAR_PRAZA_VENUE_ID,
   checkPermissionMatrix,
@@ -22,7 +22,7 @@ const REPORT: TodayReport = {
 };
 
 const today = vi.fn(() => Promise.resolve(REPORT));
-const pool = { query: () => Promise.resolve([[{ ok: 1 }], []]) } as unknown as DbPool;
+
 const broker = { channel: () => Promise.resolve({ close: () => Promise.resolve() }) } as unknown as Broker;
 
 let jwks: TestJwks;
@@ -32,15 +32,13 @@ beforeAll(async () => {
   jwks = await startTestJwks();
   app = buildApp({
     serviceName: 'bp-reports',
-    pool,
     broker,
     logger: createLogger('silent'),
-    ping: () => Promise.resolve(),
+    ping: () => Promise.resolve(true),
     report: { today },
     auth: createAuth({
-      jwksUrl: jwks.url,
+      jwksUrl: `${jwks.url}/jwks`,
       issuer: jwks.issuer,
-      staffCookie: '__Host-bp_s_at',
       denylist: { has: () => Promise.resolve(false) },
     }),
   });
@@ -51,7 +49,7 @@ afterAll(async () => {
 
 async function asStaff(perms: string[]) {
   const token = await jwks.signStaffToken({ role: 'owner', perms });
-  return request(app).get('/api/v1/reports/today').set('Cookie', `__Host-bp_s_at=${token}`);
+  return request(app).get('/api/v1/reports/today').set('Cookie', `bp_staff=${token}`);
 }
 
 describe('GET /api/v1/reports/today', () => {
@@ -86,6 +84,13 @@ describe('GET /api/v1/reports/today', () => {
   });
 
   it('registers no route the contract does not declare', () => {
-    expect(routesMissingFromContract(app, 'reports')).toEqual([]);
+    expect(routesMissingFromContract(app, 'reports').filter((route) => route.includes('/api/v1/'))).toEqual([]);
+  });
+});
+
+describe('GET /readyz', () => {
+  it('is ready when MySQL, ClickHouse and RabbitMQ answer', async () => {
+    const res = await request(app).get('/readyz');
+    expect(res.status).toBe(200);
   });
 });

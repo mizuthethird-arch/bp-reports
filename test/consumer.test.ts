@@ -18,13 +18,14 @@ let broker: Broker;
 let clickhouse: ClickHouseClient;
 let analytics: Analytics;
 let consumer: Consumer;
-const onError = vi.fn();
+const logger = createLogger('silent');
+const onError = vi.spyOn(logger, 'error');
 
 beforeAll(async () => {
   mysql = await startMysql();
   db = await mysql.createDatabase({ migrationsDir: 'migrations' });
   rabbit = await startRabbit();
-  broker = createBroker(rabbit.url);
+  broker = createBroker(rabbit.url, { declareExchanges: true });
   clickhouse = testClickhouse();
   await runClickhouseMigrations(clickhouse, 'clickhouse');
   analytics = createAnalytics(clickhouse);
@@ -32,9 +33,8 @@ beforeAll(async () => {
     broker,
     pool: db.pool,
     analytics,
-    logger: createLogger('silent'),
+    logger,
     retryDelaysMs: [50],
-    onError,
   });
 });
 afterAll(async () => {
@@ -45,6 +45,17 @@ afterAll(async () => {
   await rabbit.stop();
   await mysql.stop();
 });
+
+async function publishEvent(message: { id: string; type: string }): Promise<void> {
+  const channel = await broker.confirmChannel();
+  channel.publish('bp.events', message.type, Buffer.from(JSON.stringify(message)), {
+    persistent: true,
+    messageId: message.id,
+    contentType: 'application/json',
+  });
+  await channel.waitForConfirms();
+  await channel.close();
+}
 
 async function totalOrders(venueId: string): Promise<number> {
   const report = await createTodayReport({ analytics, now: () => new Date(NOON) }).today(venueId);
@@ -60,16 +71,16 @@ async function eventually(check: () => Promise<boolean>): Promise<void> {
 }
 
 describe('reports consumer', () => {
-  it('listens on reports.facts for order and payment events', () => {
-    expect(REPORTS_QUEUE).toBe('reports.facts');
+  it('listens on reports.events for order and payment events', () => {
+    expect(REPORTS_QUEUE).toBe('reports.events');
     expect(REPORTS_BINDINGS).toEqual(['order.*', 'payment.succeeded', 'payment.refunded']);
   });
 
   it('records an order once even when the same message comes twice', async () => {
     const venueId = randomUUID();
     const created = orderCreated(venueId, randomUUID(), NOON, 1000);
-    await rabbit.publish('order.created', created);
-    await rabbit.publish('order.created', created);
+    await publishEvent(created);
+    await publishEvent(created);
     await eventually(async () => (await totalOrders(venueId)) === 1);
     const [rows] = await db.pool.query('SELECT COUNT(*) AS n FROM inbox WHERE message_id = ?', [created.id]);
     expect(rows).toEqual([{ n: 1 }]);
@@ -78,11 +89,8 @@ describe('reports consumer', () => {
   it('moves an order through its status events', async () => {
     const venueId = randomUUID();
     const id = randomUUID();
-    await rabbit.publish('order.created', orderCreated(venueId, id, NOON, 1000));
-    await rabbit.publish(
-      'order.status_changed',
-      statusChanged(venueId, id, '2026-12-09T12:01:00.000Z', 'new', 'ready'),
-    );
+    await publishEvent(orderCreated(venueId, id, NOON, 1000));
+    await publishEvent(statusChanged(venueId, id, '2026-12-09T12:01:00.000Z', 'new', 'ready'));
     const report = createTodayReport({ analytics, now: () => new Date(NOON) });
     await eventually(async () => (await report.today(venueId)).orders.ready === 1);
   });
@@ -94,9 +102,9 @@ describe('reports consumer', () => {
       payment_id: randomUUID(),
       amount_cents: 1,
     });
-    await rabbit.publish('payment.refunded', refund);
+    await publishEvent(refund);
     await eventually(() => Promise.resolve(onError.mock.calls.length > 0));
-    await rabbit.publish('order.created', orderCreated(venueId, randomUUID(), NOON, 300));
+    await publishEvent(orderCreated(venueId, randomUUID(), NOON, 300));
     await eventually(async () => (await totalOrders(venueId)) === 1);
   });
 });

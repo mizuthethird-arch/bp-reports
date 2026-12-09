@@ -162,6 +162,7 @@ describe('GET /reports/today numbers', () => {
       }),
     );
     expect(await analytics.paidCents(venueId, id)).toBe(1000);
+    expect(await analytics.paidCents(venueId, randomUUID())).toBe(0);
   });
 
   it('refuses a refund of a payment it never saw', async () => {
