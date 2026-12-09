@@ -18,7 +18,7 @@ const REPORT: TodayReport = {
   revenue_cents: 2400,
   app_sales_cents: 2400,
   average_ticket_cents: 1200,
-  app_vs_whatsapp: { status: 'pending', days_with_tallies: 0, days_needed: 7 },
+  app_vs_whatsapp: { status: 'pending', days_counted: 0, days_required: 7, app_pct: null },
 };
 
 const today = vi.fn(() => Promise.resolve(REPORT));

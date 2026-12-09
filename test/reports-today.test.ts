@@ -68,7 +68,7 @@ describe('GET /reports/today numbers', () => {
       revenue_cents: 0,
       app_sales_cents: 0,
       average_ticket_cents: null,
-      app_vs_whatsapp: { status: 'pending', days_with_tallies: 0, days_needed: 7 },
+      app_vs_whatsapp: { status: 'pending', days_counted: 0, days_required: 7, app_pct: null },
     });
   });
 
@@ -185,8 +185,8 @@ describe('GET /reports/today numbers', () => {
     for (let day = 3; day <= 8; day += 1) {
       await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 4);
     }
-    expect((await report()).app_vs_whatsapp).toEqual({ status: 'pending', days_with_tallies: 6, days_needed: 7 });
+    expect((await report()).app_vs_whatsapp).toEqual({ status: 'pending', days_counted: 6, days_required: 7, app_pct: null });
     await analytics.writeTally(venueId, TODAY, 'whatsapp', 5);
-    expect((await report()).app_vs_whatsapp).toEqual({ status: 'ready', days_with_tallies: 7, days_needed: 7 });
+    expect((await report()).app_vs_whatsapp).toEqual({ status: 'ready', days_counted: 7, days_required: 7, app_pct: null });
   });
 });
