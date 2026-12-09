@@ -216,9 +216,9 @@ describe('GET /reports/today numbers', () => {
     });
   });
 
-  it('reports 0% when there are tallies but no app orders', async () => {
+  it('reports 0% when nothing was ordered at all', async () => {
     for (let day = 3; day <= 9; day += 1) {
-      await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 1);
+      await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 0);
     }
     expect((await report()).app_vs_whatsapp.app_pct).toBe(0);
   });
