@@ -185,8 +185,41 @@ describe('GET /reports/today numbers', () => {
     for (let day = 3; day <= 8; day += 1) {
       await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 4);
     }
-    expect((await report()).app_vs_whatsapp).toEqual({ status: 'pending', days_counted: 6, days_required: 7, app_pct: null });
+    expect((await report()).app_vs_whatsapp).toEqual({
+      status: 'pending',
+      days_counted: 6,
+      days_required: 7,
+      app_pct: null,
+    });
     await analytics.writeTally(venueId, TODAY, 'whatsapp', 5);
-    expect((await report()).app_vs_whatsapp).toEqual({ status: 'ready', days_counted: 7, days_required: 7, app_pct: null });
+    await record(...placed(1000), ...placed(1000), ...placed(500, 'cancelled'));
+    await record(orderCreated(venueId, randomUUID(), '2026-12-01T12:00:00.000Z', 1000));
+    expect((await report()).app_vs_whatsapp).toEqual({
+      status: 'ready',
+      days_counted: 7,
+      days_required: 7,
+      app_pct: 7,
+    });
+  });
+
+  it('counts a tally entered twice for a day once, with its last count', async () => {
+    for (let day = 3; day <= 9; day += 1) {
+      await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 1);
+    }
+    await analytics.writeTally(venueId, TODAY, 'whatsapp', 3);
+    await record(...placed(1000));
+    expect((await report()).app_vs_whatsapp).toEqual({
+      status: 'ready',
+      days_counted: 7,
+      days_required: 7,
+      app_pct: 11,
+    });
+  });
+
+  it('reports 0% when there are tallies but no app orders', async () => {
+    for (let day = 3; day <= 9; day += 1) {
+      await analytics.writeTally(venueId, `2026-12-0${String(day)}`, 'whatsapp', 1);
+    }
+    expect((await report()).app_vs_whatsapp.app_pct).toBe(0);
   });
 });
