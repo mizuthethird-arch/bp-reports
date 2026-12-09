@@ -21,13 +21,14 @@ RUN pnpm install --frozen-lockfile --prod
 
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
 ENV NODE_ENV=production
-RUN apt-get update && apt-get install -y --only-upgrade libpam0g libpam-modules libpam-modules-bin libpam-runtime && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --only-upgrade libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g libc6 libc-bin util-linux util-linux-extra bsdutils mount libmount1 libblkid1 libsmartcols1 libuuid1 && rm -rf /var/lib/apt/lists/*
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY migrations ./migrations
+COPY clickhouse ./clickhouse
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \

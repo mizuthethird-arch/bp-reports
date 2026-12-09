@@ -48,9 +48,28 @@ describe('migrations', () => {
     expect(rows.map((row) => String(row['Field']))).toEqual(['key', 'scope', 'request_hash', 'response', 'expires_at']);
   });
 
+  it('creates order_states and payments, the state the consumer merges events into', async () => {
+    const columns = async (table: string): Promise<string[]> => {
+      const [rows] = await db.pool.query<RowDataPacket[]>(`SHOW COLUMNS FROM \`${table}\``);
+      return rows.map((row) => String(row['Field']));
+    };
+    expect(await columns('order_states')).toEqual([
+      'order_id',
+      'venue_id',
+      'business_date',
+      'channel',
+      'status',
+      'total_cents',
+      'paid_cents',
+      'status_at',
+      'version',
+    ]);
+    expect(await columns('payments')).toEqual(['payment_id', 'order_id']);
+  });
+
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 2, 'migrations');
+    await migrateDown(db.pool, 4, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);
