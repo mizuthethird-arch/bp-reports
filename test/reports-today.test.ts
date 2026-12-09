@@ -198,7 +198,7 @@ describe('GET /reports/today numbers', () => {
       status: 'ready',
       days_counted: 7,
       days_required: 7,
-      app_pct: 7,
+      app_pct: 6,
     });
   });
 
@@ -212,7 +212,7 @@ describe('GET /reports/today numbers', () => {
       status: 'ready',
       days_counted: 7,
       days_required: 7,
-      app_pct: 11,
+      app_pct: 10,
     });
   });
 

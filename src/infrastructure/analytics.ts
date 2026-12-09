@@ -14,11 +14,17 @@ export interface DayTotals {
   billed: number;
 }
 
+export interface ChannelSplit {
+  daysWithTallies: number;
+  whatsappOrders: number;
+  appOrders: number;
+}
+
 export interface Analytics {
   writeFact(fact: OrderFact): Promise<void>;
   dayTotals(venueId: string, date: string): Promise<DayTotals>;
-  /** How many days between from and to (both included) have a tally for the channel. */
-  daysWithTallies(venueId: string, channel: string, from: string, to: string): Promise<number>;
+  /** App orders against WhatsApp tallies between from and to, both included. */
+  channelSplit(venueId: string, from: string, to: string): Promise<ChannelSplit>;
   writeTally(venueId: string, date: string, channel: string, count: number): Promise<void>;
   paidCents(venueId: string, orderId: string): Promise<number>;
 }
@@ -36,11 +42,16 @@ SELECT count() AS total,
   FROM analytics.order_facts FINAL
  WHERE venue_id = {venue:String} AND business_date = {date:Date}`;
 
-const TALLY_DAYS_SQL = `
-SELECT uniqExact(business_date) AS days
+const TALLIES_SQL = `
+SELECT uniqExact(business_date) AS days, sum(count) AS orders
   FROM analytics.channel_tallies FINAL
- WHERE venue_id = {venue:String} AND channel = {channel:String}
+ WHERE venue_id = {venue:String} AND channel = 'whatsapp'
    AND business_date BETWEEN {from:Date} AND {to:Date}`;
+
+const APP_ORDERS_SQL = `
+SELECT countIf(status != 'cancelled' AND channel = 'app') AS orders
+  FROM analytics.order_facts FINAL
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}`;
 
 const PAID_SQL = `
 SELECT paid_cents FROM analytics.order_facts FINAL
@@ -95,9 +106,15 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
       };
     },
 
-    async daysWithTallies(venueId, channel, from, to) {
-      const row = (await rows(TALLY_DAYS_SQL, { venue: venueId, channel, from, to }))[0] as Row;
-      return Number(row['days']);
+    async channelSplit(venueId, from, to) {
+      const params = { venue: venueId, from, to };
+      const tallies = (await rows(TALLIES_SQL, params))[0] as Row;
+      const app = (await rows(APP_ORDERS_SQL, params))[0] as Row;
+      return {
+        daysWithTallies: Number(tallies['days']),
+        whatsappOrders: Number(tallies['orders']),
+        appOrders: Number(app['orders']),
+      };
     },
 
     async writeTally(venueId, date, channel, count) {
