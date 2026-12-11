@@ -2,13 +2,12 @@ import { withTransaction, type DbPool } from '@barpraza/service-kit';
 import { historyFact } from '../domain/history-fact.js';
 import type { Analytics } from '../infrastructure/analytics.js';
 import type { OrderingHistory } from '../infrastructure/ordering-history.js';
-import { loadOrderState, ordersChangedSince } from '../infrastructure/order-states.repository.js';
+import { databaseNow, loadOrderState, ordersChangedSince } from '../infrastructure/order-states.repository.js';
 
 export interface RebuildDeps {
   history: OrderingHistory;
   analytics: Analytics;
   pool: DbPool;
-  now: () => Date;
 }
 
 export interface RebuildResult {
@@ -22,7 +21,7 @@ export interface RebuildResult {
  * If reading ordering fails, the copies are dropped and the live tables stay as they were.
  */
 export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult> {
-  const startedAt = deps.now().toISOString();
+  const startedAt = await databaseNow(deps.pool);
   await deps.analytics.createShadow();
   let orders = 0;
   try {

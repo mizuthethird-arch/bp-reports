@@ -116,9 +116,7 @@ describe('rebuildReadModel', () => {
   it('leaves the live tables as they were when reading ordering fails', async () => {
     const before = await summary();
     const failing: OrderingHistory = { page: () => Promise.reject(new Error('ordering down')) };
-    await expect(
-      rebuildReadModel({ history: failing, analytics, pool: db.pool  }),
-    ).rejects.toThrow('ordering down');
+    await expect(rebuildReadModel({ history: failing, analytics, pool: db.pool })).rejects.toThrow('ordering down');
     expect(await summary()).toEqual(before);
   });
 });

@@ -27,7 +27,6 @@ const result = await rebuildReadModel({
   history: createOrderingHistory({ orderingUrl: config.ORDERING_URL, getServiceToken: auth.getServiceToken }),
   analytics: createAnalytics(clickhouse),
   pool,
-  now: () => new Date(),
 });
 console.log(`reports rebuilt: ${String(result.orders)} orders, ${String(result.caughtUp)} caught up after the swap`);
 await clickhouse.close();
