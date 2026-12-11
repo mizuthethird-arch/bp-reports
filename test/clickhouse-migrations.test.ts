@@ -25,6 +25,16 @@ async function engineOf(table: string): Promise<string> {
   return rows[0]?.engine_full ?? '';
 }
 
+async function engineNameOf(table: string): Promise<string> {
+  const result = await clickhouse.query({
+    query: 'SELECT engine FROM system.tables WHERE database = {db:String} AND name = {table:String}',
+    query_params: { db: 'analytics', table },
+    format: 'JSONEachRow',
+  });
+  const rows = await result.json<{ engine: string }>();
+  return rows[0]?.engine ?? '';
+}
+
 describe('ClickHouse migrations', () => {
   it('creates analytics.order_facts and analytics.channel_tallies as ReplacingMergeTree', async () => {
     const ran = await runClickhouseMigrations(clickhouse, 'clickhouse');
@@ -64,7 +74,7 @@ describe('ClickHouse migrations for period reports', () => {
     const columns = (await result.json<{ name: string }>()).map((row) => row.name);
     expect(columns).toEqual(expect.arrayContaining(['placed_at', 'pickup_at', 'ready_at']));
     expect(await engineOf('order_lines')).toContain('ReplacingMergeTree(version)');
-    expect(await engineOf('item_sales_daily')).toBe('View');
-    expect(await engineOf('hourly_load')).toBe('View');
+    expect(await engineNameOf('item_sales_daily')).toBe('View');
+    expect(await engineNameOf('hourly_load')).toBe('View');
   });
 });

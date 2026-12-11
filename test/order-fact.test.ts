@@ -7,7 +7,15 @@ const ORDER = 'order-1';
 
 function created(at: string, total = 1250, channel = 'app'): OrderFactEvent {
   const pickupAt = '2026-12-09T12:30:00.000Z';
-  return { type: 'order.created', venueId: VENUE, occurredAt: at, orderId: ORDER, channel, totalCents: total, pickupAt };
+  return {
+    type: 'order.created',
+    venueId: VENUE,
+    occurredAt: at,
+    orderId: ORDER,
+    channel,
+    totalCents: total,
+    pickupAt,
+  };
 }
 
 function moved(at: string, to: string): OrderFactEvent {

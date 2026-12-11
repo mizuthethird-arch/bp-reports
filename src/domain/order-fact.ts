@@ -1,6 +1,6 @@
 import { businessDate } from './business-clock.js';
 
-/** One order as the reports count it. Money in integer cents, times as ISO strings. */
+/** One order as the reports count it. Money in integer cents, times as ISO strings, '' when not known yet. */
 export interface OrderFact {
   orderId: string;
   venueId: string;
@@ -11,6 +11,9 @@ export interface OrderFact {
   paidCents: number;
   statusAt: string;
   version: string;
+  placedAt: string;
+  pickupAt: string;
+  readyAt: string;
 }
 
 interface EventBase {
@@ -21,7 +24,7 @@ interface EventBase {
 
 /** The part of an order or payment event that changes an order fact. */
 export type OrderFactEvent =
-  | (EventBase & { type: 'order.created'; channel: string; totalCents: number })
+  | (EventBase & { type: 'order.created'; channel: string; totalCents: number; pickupAt: string })
   | (EventBase & { type: 'order.status_changed'; to: string })
   | (EventBase & { type: 'order.cancelled' })
   | (EventBase & { type: 'order.collected'; totalCents: number })
@@ -38,12 +41,20 @@ function emptyFact(event: OrderFactEvent): OrderFact {
     paidCents: 0,
     statusAt: '',
     version: event.occurredAt,
+    placedAt: '',
+    pickupAt: '',
+    readyAt: '',
   };
 }
 
 function withStatus(fact: OrderFact, status: string, at: string): OrderFact {
   if (at < fact.statusAt) return fact;
   return { ...fact, status, statusAt: at };
+}
+
+function withReadyAt(fact: OrderFact, at: string): OrderFact {
+  if (fact.readyAt !== '' && fact.readyAt <= at) return fact;
+  return { ...fact, readyAt: at };
 }
 
 function applyChange(fact: OrderFact, event: OrderFactEvent): OrderFact {
@@ -54,11 +65,15 @@ function applyChange(fact: OrderFact, event: OrderFactEvent): OrderFact {
         businessDate: businessDate(new Date(event.occurredAt)),
         channel: event.channel,
         totalCents: fact.totalCents || event.totalCents,
+        placedAt: event.occurredAt,
+        pickupAt: event.pickupAt,
       };
       return fact.statusAt === '' ? withStatus(created, 'new', event.occurredAt) : created;
     }
-    case 'order.status_changed':
-      return withStatus(fact, event.to, event.occurredAt);
+    case 'order.status_changed': {
+      const moved = withStatus(fact, event.to, event.occurredAt);
+      return event.to === 'ready' ? withReadyAt(moved, event.occurredAt) : moved;
+    }
     case 'order.cancelled':
       return withStatus(fact, 'cancelled', event.occurredAt);
     case 'order.collected':
@@ -72,7 +87,7 @@ function applyChange(fact: OrderFact, event: OrderFactEvent): OrderFact {
 
 /**
  * Merges one event into the fact of its order. Events can arrive late or twice: the status follows the
- * newest event time, and the version never moves back.
+ * newest event time, the ready time keeps the first one, and the version never moves back.
  */
 export function applyOrderEvent(fact: OrderFact | null, event: OrderFactEvent): OrderFact {
   const next = applyChange(fact ?? emptyFact(event), event);

@@ -28,6 +28,7 @@ async function toFactEvent(event: EventEnvelope, tx: PoolConnection): Promise<Or
         orderId: event.data.order_id,
         channel: event.data.channel,
         totalCents: event.data.total_cents,
+        pickupAt: event.data.pickup_at,
       };
     case 'order.status_changed':
       return { ...base, type: event.type, orderId: event.data.order_id, to: event.data.to };
@@ -60,6 +61,7 @@ export function createFactsService(deps: FactsDeps): FactsService {
       const fact = applyOrderEvent(await loadOrderState(tx, change.orderId), change);
       await saveOrderState(tx, fact);
       await deps.analytics.writeFact(fact);
+      if (event.type === 'order.created') await deps.analytics.writeLines(fact, event.data.items ?? []);
     },
   };
 }

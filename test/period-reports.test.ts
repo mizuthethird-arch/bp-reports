@@ -154,8 +154,20 @@ describe('top products', () => {
     });
   });
 
+  it('adds up a variant listed twice in one order', async () => {
+    await record(...placed('2026-12-09T12:00:00.000Z', { totalCents: 1000, items: [pulpo(1), tortilla(1), pulpo(2)] }));
+    expect((await reports.topProducts(venueId, WEEK)).products[0]).toEqual({
+      variant_id: 'v-pulpo',
+      name: 'Pulpo á feira',
+      qty: 3,
+    });
+  });
   it('keeps at most 10 variants', async () => {
-    const items = Array.from({ length: 12 }, (_, index) => ({ variant_id: `v-${String(index)}`, name: 'Ración', qty: 1 }));
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      variant_id: `v-${String(index)}`,
+      name: 'Ración',
+      qty: 1,
+    }));
     await record(...placed('2026-12-09T12:00:00.000Z', { totalCents: 1000, items }));
     expect((await reports.topProducts(venueId, WEEK)).products).toHaveLength(10);
   });

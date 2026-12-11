@@ -22,9 +22,7 @@ const periods = {
   ordersByDay: vi.fn(() =>
     Promise.resolve({ ...PERIOD, days: [{ business_date: '2026-12-01', app: 1, bar_and_table: 2, total: 3 }] }),
   ),
-  topProducts: vi.fn(() =>
-    Promise.resolve({ ...PERIOD, products: [{ variant_id: 'v-1', name: 'Pulpo', qty: 4 }] }),
-  ),
+  topProducts: vi.fn(() => Promise.resolve({ ...PERIOD, products: [{ variant_id: 'v-1', name: 'Pulpo', qty: 4 }] })),
   peakHours: vi.fn(() =>
     Promise.resolve({ ...PERIOD, hours: Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, late: 0 })) }),
   ),
@@ -77,7 +75,10 @@ const routes: [string, keyof typeof periods, string][] = [
 
 describe.each(routes)('GET %s', (path, method, operationId) => {
   it('answers the report of the staff member venue for the period, never cached', async () => {
-    const res = await request(app).get(path).query(PERIOD).set('Cookie', await cookie());
+    const res = await request(app)
+      .get(path)
+      .query(PERIOD)
+      .set('Cookie', await cookie());
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(periods[method]).toHaveBeenCalledWith(BAR_PRAZA_VENUE_ID, PERIOD);
@@ -85,7 +86,10 @@ describe.each(routes)('GET %s', (path, method, operationId) => {
   });
 
   it('answers 422 validation_error for a missing or reversed period', async () => {
-    const missing = await request(app).get(path).query({ from: '2026-12-01' }).set('Cookie', await cookie());
+    const missing = await request(app)
+      .get(path)
+      .query({ from: '2026-12-01' })
+      .set('Cookie', await cookie());
     expect(missing.status).toBe(422);
     expect(missing.body.error.code).toBe('validation_error');
     const reversed = await request(app)
@@ -106,7 +110,10 @@ describe.each(routes)('GET %s', (path, method, operationId) => {
   });
 
   it('refuses a staff member without reports.view and a request without a session', async () => {
-    const forbidden = await request(app).get(path).query(PERIOD).set('Cookie', await cookie(['orders.view']));
+    const forbidden = await request(app)
+      .get(path)
+      .query(PERIOD)
+      .set('Cookie', await cookie(['orders.view']));
     expect(forbidden.status).toBe(403);
     const anonymous = await request(app).get(path).query(PERIOD);
     expect(anonymous.status).toBe(401);
