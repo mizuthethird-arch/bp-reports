@@ -116,7 +116,7 @@ describe('period summary', () => {
 });
 
 describe('orders by day', () => {
-  it('lists every day of the period, empty days at zero, app apart from bar and table', async () => {
+  it('lists every day of the period, empty days at zero, app apart from bar and table, with each day's WhatsApp count', async () => {
     await record(
       ...placed('2026-12-08T12:00:00.000Z', { totalCents: 1000 }),
       ...placed('2026-12-08T13:00:00.000Z', { totalCents: 1000, channel: 'bar' }),
@@ -124,14 +124,17 @@ describe('orders by day', () => {
       ...placed('2026-12-08T15:00:00.000Z', { totalCents: 1000 }, ['cancelled']),
       ...placed('2026-12-10T12:00:00.000Z', { totalCents: 1000 }),
     );
+    await reports.saveTally(venueId, '2026-12-08', 5);
+    await reports.saveTally(venueId, '2026-12-09', 0);
+    await reports.saveTally(venueId, '2026-12-01', 9);
     expect(await reports.ordersByDay(venueId, { from: '2026-12-07', to: '2026-12-10' })).toEqual({
       from: '2026-12-07',
       to: '2026-12-10',
       days: [
-        { business_date: '2026-12-07', app: 0, bar_and_table: 0, total: 0 },
-        { business_date: '2026-12-08', app: 1, bar_and_table: 2, total: 3 },
-        { business_date: '2026-12-09', app: 0, bar_and_table: 0, total: 0 },
-        { business_date: '2026-12-10', app: 1, bar_and_table: 0, total: 1 },
+        { business_date: '2026-12-07', app: 0, bar_and_table: 0, total: 0, whatsapp: null },
+        { business_date: '2026-12-08', app: 1, bar_and_table: 2, total: 3, whatsapp: 5 },
+        { business_date: '2026-12-09', app: 0, bar_and_table: 0, total: 0, whatsapp: 0 },
+        { business_date: '2026-12-10', app: 1, bar_and_table: 0, total: 1, whatsapp: null },
       ],
     });
   });
