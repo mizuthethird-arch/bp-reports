@@ -69,8 +69,21 @@ export interface OrderLine {
   qty: number;
 }
 
+/** The live tables, or the copies a rebuild fills. */
+export type Target = 'live' | 'shadow';
+
+const FACTS = { live: 'analytics.order_facts', shadow: 'analytics.order_facts_rebuild' };
+const LINES = { live: 'analytics.order_lines', shadow: 'analytics.order_lines_rebuild' };
+
 export interface Analytics {
-  writeLines(fact: OrderFact, lines: OrderLine[]): Promise<void>;
+  writeLines(fact: OrderFact, lines: OrderLine[], target?: Target): Promise<void>;
+  /** Empty copies of order_facts and order_lines that a rebuild fills before it swaps them in. */
+  createShadow(): Promise<void>;
+  /** Swaps the filled copies with the live tables; the old live tables are then the copies. */
+  swapShadow(): Promise<void>;
+  /** Copies into the live order_lines the lines the copies hold for these orders. */
+  copyShadowLines(orderIds: string[]): Promise<void>;
+  dropShadow(): Promise<void>;
   periodTotals(venueId: string, from: string, to: string): Promise<PeriodTotals>;
   /** Billed orders per day; days without orders are left out. */
   ordersByDay(venueId: string, from: string, to: string): Promise<DayCount[]>;
@@ -80,7 +93,7 @@ export interface Analytics {
   topProducts(venueId: string, from: string, to: string, limit: number): Promise<ProductCount[]>;
   /** Billed orders per Madrid hour; hours without orders are left out. */
   hourlyLoad(venueId: string, from: string, to: string): Promise<HourCount[]>;
-  writeFact(fact: OrderFact): Promise<void>;
+  writeFact(fact: OrderFact, target?: Target): Promise<void>;
   dayTotals(venueId: string, date: string): Promise<DayTotals>;
   /** App orders against WhatsApp tallies between from and to, both included. */
   channelSplit(venueId: string, from: string, to: string): Promise<ChannelSplit>;
@@ -188,8 +201,8 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
   }
 
   return {
-    async writeFact(fact) {
-      await insert('analytics.order_facts', [
+    async writeFact(fact, target = 'live') {
+      await insert(FACTS[target], [
         {
           venue_id: fact.venueId,
           order_id: fact.orderId,
@@ -207,10 +220,10 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
       ]);
     },
 
-    async writeLines(fact, lines) {
+    async writeLines(fact, lines, target = 'live') {
       if (lines.length === 0) return;
       await insert(
-        'analytics.order_lines',
+        LINES[target],
         sumByVariant(lines).map((line) => ({
           venue_id: fact.venueId,
           order_id: fact.orderId,
@@ -221,6 +234,33 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
           version: fact.version,
         })),
       );
+    },
+
+    async createShadow() {
+      for (const target of [FACTS, LINES]) {
+        await client.command({ query: `DROP TABLE IF EXISTS ${target.shadow}` });
+        await client.command({ query: `CREATE TABLE ${target.shadow} AS ${target.live}` });
+      }
+    },
+
+    async swapShadow() {
+      for (const target of [FACTS, LINES]) {
+        await client.command({ query: `EXCHANGE TABLES ${target.shadow} AND ${target.live}` });
+      }
+    },
+
+    async copyShadowLines(orderIds) {
+      if (orderIds.length === 0) return;
+      await client.command({
+        query: `INSERT INTO ${LINES.live} SELECT * FROM ${LINES.shadow} FINAL WHERE order_id IN {ids:Array(String)}`,
+        query_params: { ids: orderIds },
+      });
+    },
+
+    async dropShadow() {
+      for (const target of [FACTS, LINES]) {
+        await client.command({ query: `DROP TABLE IF EXISTS ${target.shadow}` });
+      }
     },
 
     async periodTotals(venueId, from, to) {

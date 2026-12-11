@@ -1,0 +1,55 @@
+import { withTransaction, type DbPool } from '@barpraza/service-kit';
+import { historyFact } from '../domain/history-fact.js';
+import type { Analytics } from '../infrastructure/analytics.js';
+import type { OrderingHistory } from '../infrastructure/ordering-history.js';
+import { loadOrderState, ordersChangedSince } from '../infrastructure/order-states.repository.js';
+
+export interface RebuildDeps {
+  history: OrderingHistory;
+  analytics: Analytics;
+  pool: DbPool;
+  now: () => Date;
+}
+
+export interface RebuildResult {
+  orders: number;
+  caughtUp: number;
+}
+
+/**
+ * Refills analytics from ordering's history into copies of order_facts and order_lines, swaps them in, then
+ * writes again every order the consumer changed while the rebuild ran. Payments come from the merged state.
+ * If reading ordering fails, the copies are dropped and the live tables stay as they were.
+ */
+export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult> {
+  const startedAt = deps.now().toISOString();
+  await deps.analytics.createShadow();
+  let orders = 0;
+  try {
+    let after: string | null = null;
+    do {
+      const page = await deps.history.page(after);
+      for (const entry of page.orders) {
+        const state = await withTransaction(deps.pool, (tx) => loadOrderState(tx, entry.order_id));
+        const fact = historyFact(entry, state);
+        await deps.analytics.writeFact(fact, 'shadow');
+        await deps.analytics.writeLines(fact, entry.items, 'shadow');
+        orders += 1;
+      }
+      after = page.next_cursor;
+    } while (after !== null);
+  } catch (error) {
+    await deps.analytics.dropShadow();
+    throw error;
+  }
+
+  await deps.analytics.swapShadow();
+  const changed = await ordersChangedSince(deps.pool, startedAt);
+  for (const orderId of changed) {
+    const state = await withTransaction(deps.pool, (tx) => loadOrderState(tx, orderId));
+    if (state !== null) await deps.analytics.writeFact(state);
+  }
+  await deps.analytics.copyShadowLines(changed);
+  await deps.analytics.dropShadow();
+  return { orders, caughtUp: changed.length };
+}

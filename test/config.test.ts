@@ -47,6 +47,7 @@ describe('loadReportsConfig', () => {
     expect(loadReportsConfig(BASE)).toMatchObject({
       IDENTITY_URL: 'http://identity:3000',
       OPS_URL: 'http://ops:3000',
+      ORDERING_URL: 'http://ordering:3000',
       SERVICE_CLIENT_SECRET: 'client-secret',
     });
     const withoutSecret: Record<string, string> = { ...BASE };

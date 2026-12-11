@@ -18,7 +18,9 @@
     "format": "prettier --write .",
     "test:ci": "vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=html --reporter=default --reporter=json --outputFile.json=coverage/test-report.json",
     "migrate:clickhouse": "node dist/clickhouse-migrate.js",
-    "migrate:clickhouse:dev": "tsx src/clickhouse-migrate.ts"
+    "migrate:clickhouse:dev": "tsx src/clickhouse-migrate.ts",
+    "rebuild": "node dist/rebuild.js",
+    "rebuild:dev": "tsx src/rebuild.ts"
   },
   "dependencies": {
     "@barpraza/contracts": "0.31.0",
