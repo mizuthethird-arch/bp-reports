@@ -28,7 +28,14 @@ async function engineOf(table: string): Promise<string> {
 describe('ClickHouse migrations', () => {
   it('creates analytics.order_facts and analytics.channel_tallies as ReplacingMergeTree', async () => {
     const ran = await runClickhouseMigrations(clickhouse, 'clickhouse');
-    expect(ran).toEqual(['0001_order_facts.sql', '0002_channel_tallies.sql']);
+    expect(ran).toEqual([
+      '0001_order_facts.sql',
+      '0002_channel_tallies.sql',
+      '0003_order_times.sql',
+      '0004_order_lines.sql',
+      '0005_item_sales_daily.sql',
+      '0006_hourly_load.sql',
+    ]);
     expect(await engineOf('order_facts')).toContain('ReplacingMergeTree(version)');
     expect(await engineOf('channel_tallies')).toContain('ReplacingMergeTree(version)');
   });
@@ -44,5 +51,20 @@ describe('ClickHouse migrations', () => {
     await writeFile(join(dir, '0001_a.sql'), 'CREATE DATABASE IF NOT EXISTS analytics');
     await writeFile(join(dir, 'notes.md'), 'not sql');
     expect(await runClickhouseMigrations(clickhouse, dir)).toEqual(['0001_a.sql', '0002_b.sql']);
+  });
+});
+
+describe('ClickHouse migrations for period reports', () => {
+  it('adds the order times and the order lines, and the item_sales_daily and hourly_load views', async () => {
+    await runClickhouseMigrations(clickhouse, 'clickhouse');
+    const result = await clickhouse.query({
+      query: "SELECT name FROM system.columns WHERE database = 'analytics' AND table = 'order_facts' ORDER BY position",
+      format: 'JSONEachRow',
+    });
+    const columns = (await result.json<{ name: string }>()).map((row) => row.name);
+    expect(columns).toEqual(expect.arrayContaining(['placed_at', 'pickup_at', 'ready_at']));
+    expect(await engineOf('order_lines')).toContain('ReplacingMergeTree(version)');
+    expect(await engineOf('item_sales_daily')).toBe('View');
+    expect(await engineOf('hourly_load')).toBe('View');
   });
 });

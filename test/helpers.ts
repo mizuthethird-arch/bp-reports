@@ -41,3 +41,27 @@ export function orderCollected(venueId: string, orderId: string, at: string, tot
 export function orderCancelled(venueId: string, orderId: string, at: string) {
   return event('order.cancelled', venueId, at, { order_id: orderId, reason: null, cancelled_by: null });
 }
+
+export interface PlacedOrder {
+  totalCents: number;
+  channel?: string;
+  pickupAt?: string;
+  items?: { variant_id: string; name: string; qty: number }[];
+}
+
+/** order.created with a channel, a pickup time and lines. */
+export function orderPlaced(venueId: string, orderId: string, at: string, order: PlacedOrder) {
+  return event('order.created', venueId, at, {
+    order_id: orderId,
+    number: 1,
+    channel: order.channel ?? 'app',
+    total_cents: order.totalCents,
+    pickup_at: order.pickupAt ?? at,
+    customer_email: null,
+    customer_id: null,
+    customer_name: null,
+    customer_phone: null,
+    items: order.items ?? [],
+    locale: 'es',
+  });
+}

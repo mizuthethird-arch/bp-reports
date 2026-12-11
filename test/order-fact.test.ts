@@ -6,7 +6,8 @@ const VENUE = 'venue-1';
 const ORDER = 'order-1';
 
 function created(at: string, total = 1250, channel = 'app'): OrderFactEvent {
-  return { type: 'order.created', venueId: VENUE, occurredAt: at, orderId: ORDER, channel, totalCents: total };
+  const pickupAt = '2026-12-09T12:30:00.000Z';
+  return { type: 'order.created', venueId: VENUE, occurredAt: at, orderId: ORDER, channel, totalCents: total, pickupAt };
 }
 
 function moved(at: string, to: string): OrderFactEvent {
@@ -42,6 +43,9 @@ describe('applyOrderEvent', () => {
       paidCents: 0,
       statusAt: '2026-12-09T12:00:00.000Z',
       version: '2026-12-09T12:00:00.000Z',
+      placedAt: '2026-12-09T12:00:00.000Z',
+      pickupAt: '2026-12-09T12:30:00.000Z',
+      readyAt: '',
     });
   });
 
@@ -141,5 +145,26 @@ describe('applyOrderEvent', () => {
       amountCents: 100,
     });
     expect(paid.version).toBe('2026-12-09T12:10:00.000Z');
+  });
+
+  it('keeps the first time the order was ready', () => {
+    const fact = applyOrderEvent(null, created('2026-12-09T12:00:00.000Z'));
+    const ready = applyOrderEvent(fact, moved('2026-12-09T12:20:00.000Z', 'ready'));
+    expect(ready.readyAt).toBe('2026-12-09T12:20:00.000Z');
+    const again = applyOrderEvent(ready, moved('2026-12-09T12:25:00.000Z', 'ready'));
+    expect(again.readyAt).toBe('2026-12-09T12:20:00.000Z');
+    const earlier = applyOrderEvent(again, moved('2026-12-09T12:15:00.000Z', 'ready'));
+    expect(earlier.readyAt).toBe('2026-12-09T12:15:00.000Z');
+  });
+
+  it('keeps placed and pickup times when order.created arrives after the order was ready', () => {
+    const ready = applyOrderEvent(null, moved('2026-12-09T12:20:00.000Z', 'ready'));
+    expect(ready).toMatchObject({ placedAt: '', pickupAt: '', readyAt: '2026-12-09T12:20:00.000Z' });
+    const fact = applyOrderEvent(ready, created('2026-12-09T12:00:00.000Z'));
+    expect(fact).toMatchObject({
+      placedAt: '2026-12-09T12:00:00.000Z',
+      pickupAt: '2026-12-09T12:30:00.000Z',
+      readyAt: '2026-12-09T12:20:00.000Z',
+    });
   });
 });
