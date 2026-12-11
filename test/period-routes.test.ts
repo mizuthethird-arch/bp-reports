@@ -20,7 +20,10 @@ const periods = {
     }),
   ),
   ordersByDay: vi.fn(() =>
-    Promise.resolve({ ...PERIOD, days: [{ business_date: '2026-12-01', app: 1, bar_and_table: 2, total: 3, whatsapp: null }] }),
+    Promise.resolve({
+      ...PERIOD,
+      days: [{ business_date: '2026-12-01', app: 1, bar_and_table: 2, total: 3, whatsapp: null }],
+    }),
   ),
   topProducts: vi.fn(() => Promise.resolve({ ...PERIOD, products: [{ variant_id: 'v-1', name: 'Pulpo', qty: 4 }] })),
   peakHours: vi.fn(() =>
