@@ -102,7 +102,6 @@ describe('rebuildReadModel', () => {
       history: history(pages, during),
       analytics,
       pool: db.pool,
-      now: () => new Date(Date.now() - 1000),
     });
 
     expect(result.orders).toBe(2);
@@ -118,7 +117,7 @@ describe('rebuildReadModel', () => {
     const before = await summary();
     const failing: OrderingHistory = { page: () => Promise.reject(new Error('ordering down')) };
     await expect(
-      rebuildReadModel({ history: failing, analytics, pool: db.pool, now: () => new Date() }),
+      rebuildReadModel({ history: failing, analytics, pool: db.pool  }),
     ).rejects.toThrow('ordering down');
     expect(await summary()).toEqual(before);
   });
