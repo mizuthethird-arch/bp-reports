@@ -49,7 +49,8 @@ describe('loadReportsConfig', () => {
       OPS_URL: 'http://ops:3000',
       SERVICE_CLIENT_SECRET: 'client-secret',
     });
-    const { SERVICE_CLIENT_SECRET: _secret, ...withoutSecret } = BASE;
+    const withoutSecret: Record<string, string> = { ...BASE };
+    delete withoutSecret['SERVICE_CLIENT_SECRET'];
     expect(() => loadReportsConfig(withoutSecret)).toThrow();
   });
 });
