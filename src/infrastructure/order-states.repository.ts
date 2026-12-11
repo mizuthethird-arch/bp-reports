@@ -5,7 +5,7 @@ import type { OrderFact } from '../domain/order-fact.js';
 export async function loadOrderState(tx: PoolConnection, orderId: string): Promise<OrderFact | null> {
   const [rows] = await tx.query<RowDataPacket[]>(
     `SELECT order_id, venue_id, DATE_FORMAT(business_date, '%Y-%m-%d') AS business_date, channel, status,
-            total_cents, paid_cents, status_at, version
+            total_cents, paid_cents, status_at, version, placed_at, pickup_at, ready_at
        FROM order_states WHERE order_id = ? FOR UPDATE`,
     [orderId],
   );
@@ -21,17 +21,22 @@ export async function loadOrderState(tx: PoolConnection, orderId: string): Promi
     paidCents: Number(row['paid_cents']),
     statusAt: String(row['status_at']),
     version: String(row['version']),
+    placedAt: String(row['placed_at']),
+    pickupAt: String(row['pickup_at']),
+    readyAt: String(row['ready_at']),
   };
 }
 
 export async function saveOrderState(tx: PoolConnection, fact: OrderFact): Promise<void> {
   await tx.query(
     `INSERT INTO order_states
-       (order_id, venue_id, business_date, channel, status, total_cents, paid_cents, status_at, version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (order_id, venue_id, business_date, channel, status, total_cents, paid_cents, status_at, version,
+        placed_at, pickup_at, ready_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE business_date = VALUES(business_date), channel = VALUES(channel),
        status = VALUES(status), total_cents = VALUES(total_cents), paid_cents = VALUES(paid_cents),
-       status_at = VALUES(status_at), version = VALUES(version)`,
+       status_at = VALUES(status_at), version = VALUES(version), placed_at = VALUES(placed_at),
+       pickup_at = VALUES(pickup_at), ready_at = VALUES(ready_at)`,
     [
       fact.orderId,
       fact.venueId,
@@ -42,6 +47,9 @@ export async function saveOrderState(tx: PoolConnection, fact: OrderFact): Promi
       fact.paidCents,
       fact.statusAt,
       fact.version,
+      fact.placedAt,
+      fact.pickupAt,
+      fact.readyAt,
     ],
   );
 }

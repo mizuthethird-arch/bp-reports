@@ -32,4 +32,13 @@ describe('loadReportsConfig', () => {
   it('refuses a ClickHouse address that is not a URL', () => {
     expect(() => loadReportsConfig({ ...BASE, CLICKHOUSE_URL: 'clickhouse' })).toThrow();
   });
+
+  it('reads the CSRF cookie and the allowed origins, with the local panel by default', () => {
+    expect(loadReportsConfig(BASE)).toMatchObject({
+      CSRF_COOKIE: '__Host-bp_csrf',
+      CSRF_ALLOWED_ORIGINS: ['https://bp.localhost'],
+    });
+    const config = loadReportsConfig({ ...BASE, CSRF_ALLOWED_ORIGINS: 'https://a.test, https://b.test' });
+    expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://a.test', 'https://b.test']);
+  });
 });

@@ -20,7 +20,55 @@ export interface ChannelSplit {
   appOrders: number;
 }
 
+/** Counts of a period, cancelled orders included in total. */
+export interface PeriodTotals {
+  total: number;
+  cancelled: number;
+  revenueCents: number;
+  billed: number;
+  wasReady: number;
+  readyOnTime: number;
+}
+
+export interface DayCount {
+  businessDate: string;
+  app: number;
+  other: number;
+}
+
+export interface DayTally {
+  businessDate: string;
+  count: number;
+}
+
+export interface ProductCount {
+  variantId: string;
+  name: string;
+  qty: number;
+}
+
+export interface HourCount {
+  hour: number;
+  orders: number;
+  late: number;
+}
+
+export interface OrderLine {
+  variant_id: string;
+  name: string;
+  qty: number;
+}
+
 export interface Analytics {
+  writeLines(fact: OrderFact, lines: OrderLine[]): Promise<void>;
+  periodTotals(venueId: string, from: string, to: string): Promise<PeriodTotals>;
+  /** Billed orders per day; days without orders are left out. */
+  ordersByDay(venueId: string, from: string, to: string): Promise<DayCount[]>;
+  /** WhatsApp counts entered between from and to; days without one are left out. */
+  whatsappTallies(venueId: string, from: string, to: string): Promise<DayTally[]>;
+  topProducts(venueId: string, from: string, to: string, limit: number): Promise<ProductCount[]>;
+  /** Billed orders per Madrid hour; hours without orders are left out. */
+  hourlyLoad(venueId: string, from: string, to: string): Promise<HourCount[]>;
   writeFact(fact: OrderFact): Promise<void>;
   dayTotals(venueId: string, date: string): Promise<DayTotals>;
   /** App orders against WhatsApp tallies between from and to, both included. */
@@ -53,11 +101,56 @@ SELECT countIf(status != 'cancelled' AND channel = 'app') AS orders
   FROM analytics.order_facts FINAL
  WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}`;
 
+const PERIOD_SQL = `
+SELECT count() AS total,
+       countIf(status = 'cancelled') AS cancelled,
+       sumIf(total_cents, status != 'cancelled') AS revenue,
+       countIf(status != 'cancelled') AS billed,
+       countIf(ready_at IS NOT NULL AND pickup_at IS NOT NULL) AS was_ready,
+       countIf(ready_at IS NOT NULL AND pickup_at IS NOT NULL AND ready_at <= pickup_at) AS on_time
+  FROM analytics.order_facts FINAL
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}`;
+
+const BY_DAY_SQL = `
+SELECT toString(business_date) AS day, countIf(channel = 'app') AS app, countIf(channel != 'app') AS other
+  FROM analytics.order_facts FINAL
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date} AND status != 'cancelled'
+ GROUP BY business_date`;
+
+const DAY_TALLIES_SQL = `
+SELECT toString(business_date) AS day, count
+  FROM analytics.channel_tallies FINAL
+ WHERE venue_id = {venue:String} AND channel = 'whatsapp' AND business_date BETWEEN {from:Date} AND {to:Date}`;
+
+const TOP_SQL = `
+SELECT variant_id, any(name) AS name, sum(qty) AS qty
+  FROM analytics.item_sales_daily
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}
+ GROUP BY variant_id
+ ORDER BY qty DESC, variant_id
+ LIMIT {limit:UInt32}`;
+
+const HOURS_SQL = `
+SELECT hour, sum(orders) AS orders, sum(late) AS late
+  FROM analytics.hourly_load
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}
+ GROUP BY hour`;
+
 const PAID_SQL = `
 SELECT paid_cents FROM analytics.order_facts FINAL
  WHERE venue_id = {venue:String} AND order_id = {order:String}`;
 
-type Row = Record<string, string | number>;
+type Row = Record<string, string | number | null>;
+
+/** One line per variant: an order that lists a variant twice counts both quantities. */
+function sumByVariant(lines: OrderLine[]): OrderLine[] {
+  const byVariant = new Map<string, OrderLine>();
+  for (const line of lines) {
+    const seen = byVariant.get(line.variant_id);
+    byVariant.set(line.variant_id, seen ? { ...seen, qty: seen.qty + line.qty } : line);
+  }
+  return [...byVariant.values()];
+}
 
 /** Reads and writes the analytics tables in ClickHouse. */
 export function createAnalytics(client: ClickHouseClient): Analytics {
@@ -87,8 +180,71 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
           total_cents: fact.totalCents,
           paid_cents: fact.paidCents,
           version: fact.version,
+          placed_at: fact.placedAt || null,
+          pickup_at: fact.pickupAt || null,
+          ready_at: fact.readyAt || null,
         },
       ]);
+    },
+
+    async writeLines(fact, lines) {
+      if (lines.length === 0) return;
+      await insert(
+        'analytics.order_lines',
+        sumByVariant(lines).map((line) => ({
+          venue_id: fact.venueId,
+          order_id: fact.orderId,
+          business_date: fact.businessDate,
+          variant_id: line.variant_id,
+          name: line.name,
+          qty: line.qty,
+          version: fact.version,
+        })),
+      );
+    },
+
+    async periodTotals(venueId, from, to) {
+      const row = (await rows(PERIOD_SQL, { venue: venueId, from, to }))[0] as Row;
+      return {
+        total: Number(row['total']),
+        cancelled: Number(row['cancelled']),
+        revenueCents: Number(row['revenue']),
+        billed: Number(row['billed']),
+        wasReady: Number(row['was_ready']),
+        readyOnTime: Number(row['on_time']),
+      };
+    },
+
+    async ordersByDay(venueId, from, to) {
+      const found = await rows(BY_DAY_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({
+        businessDate: String(row['day']),
+        app: Number(row['app']),
+        other: Number(row['other']),
+      }));
+    },
+
+    async whatsappTallies(venueId, from, to) {
+      const found = await rows(DAY_TALLIES_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({ businessDate: String(row['day']), count: Number(row['count']) }));
+    },
+
+    async topProducts(venueId, from, to, limit) {
+      const found = await rows(TOP_SQL, { venue: venueId, from, to, limit: String(limit) });
+      return found.map((row) => ({
+        variantId: String(row['variant_id']),
+        name: String(row['name']),
+        qty: Number(row['qty']),
+      }));
+    },
+
+    async hourlyLoad(venueId, from, to) {
+      const found = await rows(HOURS_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({
+        hour: Number(row['hour']),
+        orders: Number(row['orders']),
+        late: Number(row['late']),
+      }));
     },
 
     async dayTotals(venueId, date) {

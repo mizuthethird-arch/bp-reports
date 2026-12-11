@@ -36,6 +36,15 @@ beforeAll(async () => {
     logger: createLogger('silent'),
     ping: () => Promise.resolve(true),
     report: { today },
+    periods: {
+      summary: vi.fn(),
+      ordersByDay: vi.fn(),
+      topProducts: vi.fn(),
+      peakHours: vi.fn(),
+      saveTally: vi.fn(),
+    },
+    now: () => new Date(),
+    csrf: { cookieName: '__Host-bp_csrf', allowedOrigins: ['https://bp.localhost'] },
     auth: createAuth({
       jwksUrl: `${jwks.url}/jwks`,
       issuer: jwks.issuer,
