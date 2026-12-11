@@ -31,12 +31,18 @@ describe('createOpsExports', () => {
   });
 
   it('throws when ops does not store the file', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 500 }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 500 }))),
+    );
     await expect(exportsClient.store(request)).rejects.toThrow('ops export failed: 500');
   });
 
   it('throws when ops answers a body that is not a ready export', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ id: 1 }, { status: 201 }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ id: 1 }, { status: 201 }))),
+    );
     await expect(exportsClient.store(request)).rejects.toThrow();
   });
 });

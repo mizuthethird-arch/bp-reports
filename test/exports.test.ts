@@ -89,7 +89,13 @@ describe('exports', () => {
       }),
     );
     await service.create(staff(), 'products', WEEK);
-    expect(sent()).toMatchObject({ kind: 'reports', rows: [['Plato', 'Unidades'], ['Tortilla', '2']] });
+    expect(sent()).toMatchObject({
+      kind: 'reports',
+      rows: [
+        ['Plato', 'Unidades'],
+        ['Tortilla', '2'],
+      ],
+    });
   });
 
   it('sends 24 hours of load as a reports export', async () => {
