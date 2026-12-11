@@ -44,6 +44,7 @@ export function orderCancelled(venueId: string, orderId: string, at: string) {
 
 export interface PlacedOrder {
   totalCents: number;
+  number?: number;
   channel?: string;
   pickupAt?: string;
   items?: { variant_id: string; name: string; qty: number }[];
@@ -53,7 +54,7 @@ export interface PlacedOrder {
 export function orderPlaced(venueId: string, orderId: string, at: string, order: PlacedOrder) {
   return event('order.created', venueId, at, {
     order_id: orderId,
-    number: 1,
+    number: order.number ?? 1,
     channel: order.channel ?? 'app',
     total_cents: order.totalCents,
     pickup_at: order.pickupAt ?? at,

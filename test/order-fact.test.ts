@@ -15,6 +15,7 @@ function created(at: string, total = 1250, channel = 'app'): OrderFactEvent {
     channel,
     totalCents: total,
     pickupAt,
+    number: 44,
   };
 }
 
@@ -54,6 +55,7 @@ describe('applyOrderEvent', () => {
       placedAt: '2026-12-09T12:00:00.000Z',
       pickupAt: '2026-12-09T12:30:00.000Z',
       readyAt: '',
+      number: 44,
     });
   });
 
