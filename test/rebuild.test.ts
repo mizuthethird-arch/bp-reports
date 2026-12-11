@@ -113,6 +113,15 @@ describe('rebuildReadModel', () => {
     expect((await top()).products).toEqual([{ variant_id: 'v-1', name: 'Tortilla', qty: 2 }]);
   });
 
+  it('swaps in an empty history and catches up nothing when no order changed', async () => {
+    const quiet = { page: () => Promise.resolve({ orders: [], next_cursor: null }) };
+    const other = randomUUID();
+    const result = await rebuildReadModel({ history: quiet, analytics, pool: db.pool });
+    expect(result.orders).toBe(0);
+    expect(result.caughtUp).toBe(0);
+    expect(other).not.toBe(venueId);
+  });
+
   it('leaves the live tables as they were when reading ordering fails', async () => {
     const before = await summary();
     const failing: OrderingHistory = { page: () => Promise.reject(new Error('ordering down')) };

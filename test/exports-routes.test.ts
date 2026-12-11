@@ -105,6 +105,7 @@ describe('POST /api/v1/exports', () => {
   it('refuses without reports.view, without CSRF and without a session', async () => {
     expect((await post(VALID, ['orders.view'])).status).toBe(403);
     expect((await post(VALID, ['reports.view'], { Origin: ORIGIN } as never)).status).toBe(403);
+    expect((await post(VALID, ['reports.view'], { 'X-CSRF-Token': 'tok' } as never)).status).toBe(403);
     expect((await request(app).post('/api/v1/exports').send(VALID)).status).toBe(401);
     expect(exportsService.create).not.toHaveBeenCalled();
   });
