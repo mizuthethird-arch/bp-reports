@@ -74,7 +74,7 @@ export async function databaseNow(pool: Pool): Promise<string> {
   return String(rows[0]?.['at']);
 }
 
-/** The orders whose merged state was written at or after a databaseNow() mark. */
+/** The order ids whose merged state was written at or after a databaseNow() mark. */
 export async function ordersChangedSince(pool: Pool, mark: string): Promise<string[]> {
   const [rows] = await pool.query<RowDataPacket[]>('SELECT order_id FROM order_states WHERE updated_at >= ?', [mark]);
   return rows.map((row) => String(row['order_id']));

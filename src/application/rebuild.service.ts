@@ -1,5 +1,6 @@
 import { withTransaction, type DbPool } from '@barpraza/service-kit';
 import { historyFact } from '../domain/history-fact.js';
+import type { OrderFact } from '../domain/order-fact.js';
 import type { Analytics } from '../infrastructure/analytics.js';
 import type { OrderingHistory } from '../infrastructure/ordering-history.js';
 import { databaseNow, loadOrderState, ordersChangedSince } from '../infrastructure/order-states.repository.js';
@@ -46,7 +47,7 @@ export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult
   const changed = await ordersChangedSince(deps.pool, startedAt);
   for (const orderId of changed) {
     const state = await withTransaction(deps.pool, (tx) => loadOrderState(tx, orderId));
-    if (state !== null) await deps.analytics.writeFact(state);
+    await deps.analytics.writeFact(state as OrderFact);
   }
   await deps.analytics.copyShadowLines(changed);
   await deps.analytics.dropShadow();

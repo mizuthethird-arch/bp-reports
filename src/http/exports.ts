@@ -19,11 +19,16 @@ const exportBody = z
 export function registerExportsRoutes(app: Express, deps: ExportsRoutesDeps): void {
   app.post('/api/v1/exports', deps.auth.requireStaff('reports.view'), requireCsrf(deps.csrf), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const period = readPeriod({ ...(req.body as Record<string, unknown>) });
+    if (!period.ok) {
+      res.status(422).json({ error: { code: period.code, message: 'A period of at most 366 days' } });
+      return;
+    }
     const body = exportBody.safeParse(req.body);
-    const period = readPeriod(body.success ? body.data : {});
-    if (!body.success || !period.ok) {
-      const code = period.ok ? 'validation_error' : period.code;
-      res.status(422).json({ error: { code, message: 'A report kind and a period of at most 366 days' } });
+    if (!body.success) {
+      res
+        .status(422)
+        .json({ error: { code: 'validation_error', message: 'A report kind: orders, products or peak_hours' } });
       return;
     }
     const staff = res.locals.staff as StaffIdentity;
