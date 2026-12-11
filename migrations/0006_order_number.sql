@@ -1,0 +1,1 @@
+ALTER TABLE order_states ADD COLUMN number INT NOT NULL DEFAULT 0;

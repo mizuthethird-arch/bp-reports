@@ -12,6 +12,7 @@ const BASE = {
   JWT_ISSUER: 'https://identity.barpraza.test',
   VALKEY_URL: 'redis://valkey:6379',
   CLICKHOUSE_URL: 'http://clickhouse:8123',
+  SERVICE_CLIENT_SECRET: 'client-secret',
 };
 
 describe('loadReportsConfig', () => {
@@ -40,5 +41,15 @@ describe('loadReportsConfig', () => {
     });
     const config = loadReportsConfig({ ...BASE, CSRF_ALLOWED_ORIGINS: 'https://a.test, https://b.test' });
     expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://a.test', 'https://b.test']);
+  });
+
+  it('reads where identity and ops are, with the compose names by default, and needs the client secret', () => {
+    expect(loadReportsConfig(BASE)).toMatchObject({
+      IDENTITY_URL: 'http://identity:3000',
+      OPS_URL: 'http://ops:3000',
+      SERVICE_CLIENT_SECRET: 'client-secret',
+    });
+    const { SERVICE_CLIENT_SECRET: _secret, ...withoutSecret } = BASE;
+    expect(() => loadReportsConfig(withoutSecret)).toThrow();
   });
 });

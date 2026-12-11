@@ -14,6 +14,8 @@ export interface OrderFact {
   placedAt: string;
   pickupAt: string;
   readyAt: string;
+  /** The order number of its business day; 0 until order.created arrives. */
+  number: number;
 }
 
 interface EventBase {
@@ -24,7 +26,7 @@ interface EventBase {
 
 /** The part of an order or payment event that changes an order fact. */
 export type OrderFactEvent =
-  | (EventBase & { type: 'order.created'; channel: string; totalCents: number; pickupAt: string })
+  | (EventBase & { type: 'order.created'; channel: string; totalCents: number; pickupAt: string; number: number })
   | (EventBase & { type: 'order.status_changed'; to: string })
   | (EventBase & { type: 'order.cancelled' })
   | (EventBase & { type: 'order.collected'; totalCents: number })
@@ -44,6 +46,7 @@ function emptyFact(event: OrderFactEvent): OrderFact {
     placedAt: '',
     pickupAt: '',
     readyAt: '',
+    number: 0,
   };
 }
 
@@ -67,6 +70,7 @@ function applyChange(fact: OrderFact, event: OrderFactEvent): OrderFact {
         totalCents: fact.totalCents || event.totalCents,
         placedAt: event.occurredAt,
         pickupAt: event.pickupAt,
+        number: event.number,
       };
       return fact.statusAt === '' ? withStatus(created, 'new', event.occurredAt) : created;
     }

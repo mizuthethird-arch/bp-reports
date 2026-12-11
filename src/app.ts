@@ -1,10 +1,11 @@
 import { createService, pingBroker, type Broker } from '@barpraza/service-kit';
 import type { Express } from 'express';
 import type { Logger } from 'pino';
+import { registerExportsRoutes, type ExportsRoutesDeps } from './http/exports.js';
 import { registerPeriodRoutes, type PeriodRoutesDeps } from './http/period.js';
 import { registerReportsRoutes, type ReportsRoutesDeps } from './http/reports.js';
 
-export interface AppDeps extends ReportsRoutesDeps, PeriodRoutesDeps {
+export interface AppDeps extends ReportsRoutesDeps, PeriodRoutesDeps, ExportsRoutesDeps {
   serviceName: string;
   broker: Broker;
   logger: Logger;
@@ -22,6 +23,7 @@ export function buildApp(deps: AppDeps): Express {
     routes: (app) => {
       registerReportsRoutes(app, deps);
       registerPeriodRoutes(app, deps);
+      registerExportsRoutes(app, deps);
     },
   });
 }

@@ -29,6 +29,7 @@ async function toFactEvent(event: EventEnvelope, tx: PoolConnection): Promise<Or
         channel: event.data.channel,
         totalCents: event.data.total_cents,
         pickupAt: event.data.pickup_at,
+        number: event.data.number,
       };
     case 'order.status_changed':
       return { ...base, type: event.type, orderId: event.data.order_id, to: event.data.to };
