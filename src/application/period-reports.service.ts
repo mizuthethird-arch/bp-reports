@@ -13,7 +13,7 @@ export interface PeriodSummary extends Period {
 }
 
 export interface OrdersByDay extends Period {
-  days: { business_date: string; app: number; bar_and_table: number; total: number }[];
+  days: { business_date: string; app: number; bar_and_table: number; total: number; whatsapp: number | null }[];
 }
 
 export interface TopProducts extends Period {
@@ -64,11 +64,13 @@ export function createPeriodReports(deps: PeriodReportsDeps): PeriodReports {
 
     async ordersByDay(venueId, period) {
       const counts = await analytics.ordersByDay(venueId, period.from, period.to);
+      const tallies = await analytics.whatsappTallies(venueId, period.from, period.to);
       const days = datesBetween(period).map((date) => {
         const found = counts.find((count) => count.businessDate === date);
         const app = found?.app ?? 0;
         const other = found?.other ?? 0;
-        return { business_date: date, app, bar_and_table: other, total: app + other };
+        const tally = tallies.find((item) => item.businessDate === date);
+        return { business_date: date, app, bar_and_table: other, total: app + other, whatsapp: tally?.count ?? null };
       });
       return { ...period, days };
     },

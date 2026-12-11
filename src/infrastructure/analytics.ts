@@ -36,6 +36,11 @@ export interface DayCount {
   other: number;
 }
 
+export interface DayTally {
+  businessDate: string;
+  count: number;
+}
+
 export interface ProductCount {
   variantId: string;
   name: string;
@@ -59,6 +64,8 @@ export interface Analytics {
   periodTotals(venueId: string, from: string, to: string): Promise<PeriodTotals>;
   /** Billed orders per day; days without orders are left out. */
   ordersByDay(venueId: string, from: string, to: string): Promise<DayCount[]>;
+  /** WhatsApp counts entered between from and to; days without one are left out. */
+  whatsappTallies(venueId: string, from: string, to: string): Promise<DayTally[]>;
   topProducts(venueId: string, from: string, to: string, limit: number): Promise<ProductCount[]>;
   /** Billed orders per Madrid hour; hours without orders are left out. */
   hourlyLoad(venueId: string, from: string, to: string): Promise<HourCount[]>;
@@ -109,6 +116,11 @@ SELECT toString(business_date) AS day, countIf(channel = 'app') AS app, countIf(
   FROM analytics.order_facts FINAL
  WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date} AND status != 'cancelled'
  GROUP BY business_date`;
+
+const DAY_TALLIES_SQL = `
+SELECT toString(business_date) AS day, count
+  FROM analytics.channel_tallies FINAL
+ WHERE venue_id = {venue:String} AND channel = 'whatsapp' AND business_date BETWEEN {from:Date} AND {to:Date}`;
 
 const TOP_SQL = `
 SELECT variant_id, any(name) AS name, sum(qty) AS qty
@@ -210,6 +222,11 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
         app: Number(row['app']),
         other: Number(row['other']),
       }));
+    },
+
+    async whatsappTallies(venueId, from, to) {
+      const found = await rows(DAY_TALLIES_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({ businessDate: String(row['day']), count: Number(row['count']) }));
     },
 
     async topProducts(venueId, from, to, limit) {
