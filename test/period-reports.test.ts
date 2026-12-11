@@ -116,7 +116,7 @@ describe('period summary', () => {
 });
 
 describe('orders by day', () => {
-  it('lists every day of the period, empty days at zero, app apart from bar and table, with each day's WhatsApp count', async () => {
+  it('lists every day of the period, empty days at zero, app apart from bar and table, with the WhatsApp count of each day', async () => {
     await record(
       ...placed('2026-12-08T12:00:00.000Z', { totalCents: 1000 }),
       ...placed('2026-12-08T13:00:00.000Z', { totalCents: 1000, channel: 'bar' }),
