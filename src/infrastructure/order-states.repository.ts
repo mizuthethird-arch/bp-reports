@@ -1,4 +1,4 @@
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { OrderFact } from '../domain/order-fact.js';
 
 /** Reads the fact of an order and locks its row until the transaction ends. Null when the order is new. */
@@ -66,4 +66,16 @@ export async function orderOfPayment(tx: PoolConnection, paymentId: string): Pro
   const [rows] = await tx.query<RowDataPacket[]>('SELECT order_id FROM payments WHERE payment_id = ?', [paymentId]);
   const row = rows[0];
   return row ? String(row['order_id']) : null;
+}
+
+/** The database clock now, as text the database compares exactly. */
+export async function databaseNow(pool: Pool): Promise<string> {
+  const [rows] = await pool.query<RowDataPacket[]>("SELECT DATE_FORMAT(NOW(3), '%Y-%m-%d %H:%i:%s.%f') AS at");
+  return String(rows[0]?.['at']);
+}
+
+/** The order ids whose merged state was written at or after a databaseNow() mark. */
+export async function ordersChangedSince(pool: Pool, mark: string): Promise<string[]> {
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT order_id FROM order_states WHERE updated_at >= ?', [mark]);
+  return rows.map((row) => String(row['order_id']));
 }

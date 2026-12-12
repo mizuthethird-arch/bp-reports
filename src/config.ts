@@ -15,6 +15,7 @@ export function loadReportsConfig(source: EnvSource = process.env) {
       IDENTITY_URL: z.url().default('http://identity:3000'),
       SERVICE_CLIENT_SECRET: z.string().min(1),
       OPS_URL: z.url().default('http://ops:3000'),
+      ORDERING_URL: z.url().default('http://ordering:3000'),
       CSRF_COOKIE: z.string().min(1).default('__Host-bp_csrf'),
       CSRF_ALLOWED_ORIGINS: z
         .string()

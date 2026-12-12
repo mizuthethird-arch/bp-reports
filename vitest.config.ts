@@ -9,7 +9,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/main.ts', 'src/clickhouse-migrate.ts'],
+      exclude: ['src/main.ts', 'src/clickhouse-migrate.ts', 'src/rebuild.ts'],
       thresholds: { lines: 98, branches: 98, functions: 98, statements: 98 },
     },
   },

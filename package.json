@@ -18,11 +18,13 @@
     "format": "prettier --write .",
     "test:ci": "vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=html --reporter=default --reporter=json --outputFile.json=coverage/test-report.json",
     "migrate:clickhouse": "node dist/clickhouse-migrate.js",
-    "migrate:clickhouse:dev": "tsx src/clickhouse-migrate.ts"
+    "migrate:clickhouse:dev": "tsx src/clickhouse-migrate.ts",
+    "rebuild": "node dist/rebuild.js",
+    "rebuild:dev": "tsx src/rebuild.ts"
   },
   "dependencies": {
-    "@barpraza/contracts": "0.33.0",
-    "@barpraza/service-kit": "0.11.21",
+    "@barpraza/contracts": "0.34.0",
+    "@barpraza/service-kit": "0.11.22",
     "@clickhouse/client": "1.25.0",
     "express": "5.3.0",
     "ioredis": "6.0.0",
@@ -31,7 +33,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@barpraza/testing": "0.5.35",
+    "@barpraza/testing": "0.5.36",
     "@eslint/js": "10.0.1",
     "@testcontainers/clickhouse": "12.2.2",
     "@types/express": "5.0.6",
