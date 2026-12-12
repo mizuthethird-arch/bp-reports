@@ -43,6 +43,7 @@ beforeAll(async () => {
       peakHours: vi.fn(),
       saveTally: vi.fn(),
     },
+    exports: { create: vi.fn() },
     now: () => new Date(),
     csrf: { cookieName: '__Host-bp_csrf', allowedOrigins: ['https://bp.localhost'] },
     auth: createAuth({

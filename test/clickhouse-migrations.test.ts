@@ -45,6 +45,7 @@ describe('ClickHouse migrations', () => {
       '0004_order_lines.sql',
       '0005_item_sales_daily.sql',
       '0006_hourly_load.sql',
+      '0007_order_number.sql',
     ]);
     expect(await engineOf('order_facts')).toContain('ReplacingMergeTree(version)');
     expect(await engineOf('channel_tallies')).toContain('ReplacingMergeTree(version)');
@@ -72,7 +73,7 @@ describe('ClickHouse migrations for period reports', () => {
       format: 'JSONEachRow',
     });
     const columns = (await result.json<{ name: string }>()).map((row) => row.name);
-    expect(columns).toEqual(expect.arrayContaining(['placed_at', 'pickup_at', 'ready_at']));
+    expect(columns).toEqual(expect.arrayContaining(['placed_at', 'pickup_at', 'ready_at', 'number']));
     expect(await engineOf('order_lines')).toContain('ReplacingMergeTree(version)');
     expect(await engineNameOf('item_sales_daily')).toBe('View');
     expect(await engineNameOf('hourly_load')).toBe('View');

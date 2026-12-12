@@ -48,6 +48,7 @@ beforeAll(async () => {
     ping: () => Promise.resolve(true),
     report: { today: vi.fn() },
     periods,
+    exports: { create: vi.fn() },
     now: () => new Date('2026-12-09T12:00:00.000Z'),
     csrf: { cookieName: '__Host-bp_csrf', allowedOrigins: [ORIGIN] },
     auth: createAuth({

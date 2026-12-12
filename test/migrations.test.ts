@@ -66,13 +66,14 @@ describe('migrations', () => {
       'placed_at',
       'pickup_at',
       'ready_at',
+      'number',
     ]);
     expect(await columns('payments')).toEqual(['payment_id', 'order_id']);
   });
 
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 5, 'migrations');
+    await migrateDown(db.pool, 6, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);

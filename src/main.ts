@@ -9,12 +9,14 @@ import {
 } from '@barpraza/service-kit';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { createExports } from './application/exports.service.js';
 import { createPeriodReports } from './application/period-reports.service.js';
 import { createTodayReport } from './application/today-report.service.js';
 import { loadReportsConfig } from './config.js';
 import { startReportsConsumer } from './consumers/reports.consumer.js';
 import { createAnalytics } from './infrastructure/analytics.js';
 import { createClickhouse } from './infrastructure/clickhouse.js';
+import { createOpsExports } from './infrastructure/ops-exports.js';
 
 const config = loadReportsConfig();
 const logger = createLogger(config.LOG_LEVEL);
@@ -37,21 +39,29 @@ const consumer = await startReportsConsumer({
   retryDelaysMs: [1_000, 10_000, 60_000, 300_000],
 });
 
+const auth = createAuth({
+  jwksUrl: config.JWKS_URL,
+  issuer: config.JWT_ISSUER,
+  staffCookie: config.STAFF_COOKIE,
+  denylist: createSessionDenylist(valkey),
+  identityUrl: config.IDENTITY_URL,
+  clientId: 'reports',
+  clientSecret: config.SERVICE_CLIENT_SECRET,
+});
+const periods = createPeriodReports({ analytics });
+const ops = createOpsExports({ opsUrl: config.OPS_URL, getServiceToken: auth.getServiceToken });
+
 const app = buildApp({
   serviceName: config.SERVICE_NAME,
   broker,
   logger,
   ping: async () => (await pingDb(pool)) && (await clickhouse.ping()).success,
   report: createTodayReport({ analytics, now: () => new Date() }),
-  periods: createPeriodReports({ analytics }),
+  periods,
+  exports: createExports({ analytics, periods, ops }),
   now: () => new Date(),
   csrf: { cookieName: config.CSRF_COOKIE, allowedOrigins: config.CSRF_ALLOWED_ORIGINS },
-  auth: createAuth({
-    jwksUrl: config.JWKS_URL,
-    issuer: config.JWT_ISSUER,
-    staffCookie: config.STAFF_COOKIE,
-    denylist: createSessionDenylist(valkey),
-  }),
+  auth,
 });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'listening');

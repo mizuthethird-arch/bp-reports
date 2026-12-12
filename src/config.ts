@@ -12,6 +12,9 @@ export function loadReportsConfig(source: EnvSource = process.env) {
       CLICKHOUSE_URL: z.url(),
       CLICKHOUSE_USER: z.string().min(1).default('default'),
       CLICKHOUSE_PASSWORD: z.string().default(''),
+      IDENTITY_URL: z.url().default('http://identity:3000'),
+      SERVICE_CLIENT_SECRET: z.string().min(1),
+      OPS_URL: z.url().default('http://ops:3000'),
       CSRF_COOKIE: z.string().min(1).default('__Host-bp_csrf'),
       CSRF_ALLOWED_ORIGINS: z
         .string()

@@ -36,6 +36,16 @@ export interface DayCount {
   other: number;
 }
 
+/** One order as the orders export lists it. */
+export interface OrderLineOut {
+  number: number;
+  businessDate: string;
+  placedAt: string;
+  channel: string;
+  status: string;
+  totalCents: number;
+}
+
 export interface DayTally {
   businessDate: string;
   count: number;
@@ -64,6 +74,7 @@ export interface Analytics {
   periodTotals(venueId: string, from: string, to: string): Promise<PeriodTotals>;
   /** Billed orders per day; days without orders are left out. */
   ordersByDay(venueId: string, from: string, to: string): Promise<DayCount[]>;
+  ordersForExport(venueId: string, from: string, to: string): Promise<OrderLineOut[]>;
   /** WhatsApp counts entered between from and to; days without one are left out. */
   whatsappTallies(venueId: string, from: string, to: string): Promise<DayTally[]>;
   topProducts(venueId: string, from: string, to: string, limit: number): Promise<ProductCount[]>;
@@ -116,6 +127,14 @@ SELECT toString(business_date) AS day, countIf(channel = 'app') AS app, countIf(
   FROM analytics.order_facts FINAL
  WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date} AND status != 'cancelled'
  GROUP BY business_date`;
+
+const ORDERS_OUT_SQL = `
+SELECT number, toString(business_date) AS day,
+       ifNull(formatDateTime(placed_at, '%Y-%m-%dT%H:%i:%S.000Z', 'UTC'), '') AS placed,
+       channel, status, total_cents
+  FROM analytics.order_facts FINAL
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}
+ ORDER BY business_date, placed_at, number`;
 
 const DAY_TALLIES_SQL = `
 SELECT toString(business_date) AS day, count
@@ -183,6 +202,7 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
           placed_at: fact.placedAt || null,
           pickup_at: fact.pickupAt || null,
           ready_at: fact.readyAt || null,
+          number: fact.number,
         },
       ]);
     },
@@ -221,6 +241,18 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
         businessDate: String(row['day']),
         app: Number(row['app']),
         other: Number(row['other']),
+      }));
+    },
+
+    async ordersForExport(venueId, from, to) {
+      const found = await rows(ORDERS_OUT_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({
+        number: Number(row['number']),
+        businessDate: String(row['day']),
+        placedAt: String(row['placed']),
+        channel: String(row['channel']),
+        status: String(row['status']),
+        totalCents: Number(row['total_cents']),
       }));
     },
 
