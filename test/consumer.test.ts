@@ -107,4 +107,12 @@ describe('reports consumer', () => {
     await publishEvent(orderCreated(venueId, randomUUID(), NOON, 300));
     await eventually(async () => (await totalOrders(venueId)) === 1);
   });
+
+  it('records an order.created with a promotion', async () => {
+    const venueId = randomUUID();
+    const created = orderCreated(venueId, randomUUID(), NOON, 800);
+    const promoted = { ...created, data: { ...created.data, promotion_id: 'promo-1', discount_cents: 200 } };
+    await publishEvent(promoted);
+    await eventually(async () => (await totalOrders(venueId)) === 1);
+  });
 });
