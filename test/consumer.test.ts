@@ -95,6 +95,26 @@ describe('reports consumer', () => {
     await eventually(async () => (await report.today(venueId)).orders.ready === 1);
   });
 
+  it('takes an order sent to the kitchen with its ticket', async () => {
+    const sent = event('order.items_sent', randomUUID(), NOON, {
+      order_id: randomUUID(),
+      item_ids: ['line-1'],
+      station: 'kitchen',
+      ticket: {
+        number: '12',
+        channel: 'table',
+        table_label: '4',
+        items: [{ id: 'line-1', name: 'Pulpo á feira', qty: 2, note: null }],
+      },
+    });
+    await publishEvent(sent);
+    await eventually(async () => {
+      const [rows] = await db.pool.query('SELECT 1 FROM inbox WHERE message_id = ?', [sent.id]);
+      return (rows as unknown[]).length === 1;
+    });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('logs a failing message without its content and keeps going', async () => {
     const venueId = randomUUID();
     const refund = event('payment.refunded', venueId, NOON, {
