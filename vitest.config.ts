@@ -5,6 +5,8 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     testTimeout: 300000,
     hookTimeout: 300000,
+    /** The files share one ClickHouse, and rebuild.test.ts swaps its tables: two files at once lose rows. */
+    fileParallelism: false,
     globalSetup: ['./test/global-setup.ts'],
     coverage: {
       provider: 'v8',
