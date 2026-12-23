@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createExports } from './application/exports.service.js';
 import { createPeriodReports } from './application/period-reports.service.js';
+import { createPlanning } from './application/planning.service.js';
 import { createTodayReport } from './application/today-report.service.js';
 import { loadReportsConfig } from './config.js';
 import { startReportsConsumer } from './consumers/reports.consumer.js';
@@ -59,6 +60,8 @@ const app = buildApp({
   report: createTodayReport({ analytics, now: () => new Date() }),
   periods,
   exports: createExports({ analytics, periods, ops }),
+  planning: createPlanning({ pool, analytics, now: () => new Date() }),
+  venueId: config.VENUE_ID,
   now: () => new Date(),
   csrf: { cookieName: config.CSRF_COOKIE, allowedOrigins: config.CSRF_ALLOWED_ORIGINS },
   auth,

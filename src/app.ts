@@ -3,9 +3,11 @@ import type { Express } from 'express';
 import type { Logger } from 'pino';
 import { registerExportsRoutes, type ExportsRoutesDeps } from './http/exports.js';
 import { registerPeriodRoutes, type PeriodRoutesDeps } from './http/period.js';
+import { registerPlanningRoutes, type PlanningRoutesDeps } from './http/planning.js';
 import { registerReportsRoutes, type ReportsRoutesDeps } from './http/reports.js';
 
-export interface AppDeps extends ReportsRoutesDeps, PeriodRoutesDeps, ExportsRoutesDeps {
+export interface AppDeps extends ReportsRoutesDeps, PeriodRoutesDeps, ExportsRoutesDeps, PlanningRoutesDeps {
+  auth: PlanningRoutesDeps['auth'];
   serviceName: string;
   broker: Broker;
   logger: Logger;
@@ -24,6 +26,7 @@ export function buildApp(deps: AppDeps): Express {
       registerReportsRoutes(app, deps);
       registerPeriodRoutes(app, deps);
       registerExportsRoutes(app, deps);
+      registerPlanningRoutes(app, deps);
     },
   });
 }

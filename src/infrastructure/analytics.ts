@@ -57,6 +57,13 @@ export interface ProductCount {
   qty: number;
 }
 
+export interface DaySale {
+  day: string;
+  variant_id: string;
+  name: string;
+  qty: number;
+}
+
 export interface HourCount {
   hour: number;
   orders: number;
@@ -91,6 +98,8 @@ export interface Analytics {
   /** WhatsApp counts entered between from and to; days without one are left out. */
   whatsappTallies(venueId: string, from: string, to: string): Promise<DayTally[]>;
   topProducts(venueId: string, from: string, to: string, limit: number): Promise<ProductCount[]>;
+  /** Units sold of each dish on each day; days without sales are left out. */
+  itemSales(venueId: string, from: string, to: string): Promise<DaySale[]>;
   /** Billed orders per Madrid hour; hours without orders are left out. */
   hourlyLoad(venueId: string, from: string, to: string): Promise<HourCount[]>;
   writeFact(fact: OrderFact, target?: Target): Promise<void>;
@@ -161,6 +170,12 @@ SELECT variant_id, any(name) AS name, sum(qty) AS qty
  GROUP BY variant_id
  ORDER BY qty DESC, variant_id
  LIMIT {limit:UInt32}`;
+
+const ITEM_SALES_SQL = `
+SELECT toString(business_date) AS day, variant_id, name, qty
+  FROM analytics.item_sales_daily
+ WHERE venue_id = {venue:String} AND business_date BETWEEN {from:Date} AND {to:Date}
+ ORDER BY day, variant_id`;
 
 const HOURS_SQL = `
 SELECT hour, sum(orders) AS orders, sum(late) AS late
@@ -305,6 +320,16 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
       const found = await rows(TOP_SQL, { venue: venueId, from, to, limit: String(limit) });
       return found.map((row) => ({
         variantId: String(row['variant_id']),
+        name: String(row['name']),
+        qty: Number(row['qty']),
+      }));
+    },
+
+    async itemSales(venueId, from, to) {
+      const found = await rows(ITEM_SALES_SQL, { venue: venueId, from, to });
+      return found.map((row) => ({
+        day: String(row['day']),
+        variant_id: String(row['variant_id']),
         name: String(row['name']),
         qty: Number(row['qty']),
       }));

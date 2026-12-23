@@ -44,6 +44,8 @@ beforeAll(async () => {
       saveTally: vi.fn(),
     },
     exports: { create: vi.fn() },
+    planning: { margins: vi.fn(), forecast: vi.fn(), itemSales: vi.fn() },
+    venueId: 'venue-1',
     now: () => new Date(),
     csrf: { cookieName: '__Host-bp_csrf', allowedOrigins: ['https://bp.localhost'] },
     auth: createAuth({
