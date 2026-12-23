@@ -26,6 +26,7 @@ describe('loadReportsConfig', () => {
 
   it('uses the default ClickHouse user when none is given', () => {
     const config = loadReportsConfig(BASE);
+    expect(config.VENUE_ID).toBe('11111111-1111-1111-1111-111111111111');
     expect(config.CLICKHOUSE_USER).toBe('default');
     expect(config.CLICKHOUSE_PASSWORD).toBe('');
   });

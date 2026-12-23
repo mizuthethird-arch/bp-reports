@@ -5,6 +5,7 @@ import { z } from 'zod';
 export function loadReportsConfig(source: EnvSource = process.env) {
   return loadConfig(
     {
+      VENUE_ID: z.string().min(1).default('11111111-1111-1111-1111-111111111111'),
       VALKEY_URL: z.url(),
       JWKS_URL: z.url(),
       JWT_ISSUER: z.string().min(1),
