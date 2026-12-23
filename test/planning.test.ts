@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createAuth, createLogger, withTransaction, type Broker, type EventEnvelope } from '@barpraza/service-kit';
 import {
+  BAR_PRAZA_VENUE_ID,
   expectMatchesOpenApi,
   startMysql,
   startTestJwks,
@@ -57,8 +58,9 @@ afterAll(async () => {
   await db.drop();
   await mysql.stop();
 });
-beforeEach(() => {
-  venueId = randomUUID();
+beforeEach(async () => {
+  venueId = BAR_PRAZA_VENUE_ID;
+  for (const table of ['dish_costs', 'forecasts']) await db.pool.query(`DELETE FROM ${table}`);
 });
 
 const app = () =>
@@ -84,7 +86,7 @@ const app = () =>
   });
 
 async function asStaff(path: string, perms = ['reports.view']) {
-  const token = await jwks.signStaffToken({ role: 'owner', perms, venue_id: venueId });
+  const token = await jwks.signStaffToken({ role: 'owner', perms });
   return request(app()).get(`/api/v1/reports${path}`).set('Cookie', `bp_staff=${token}`);
 }
 async function asService(path: string, scope = 'sales.read') {
@@ -197,6 +199,7 @@ describe('GET /reports/forecast', () => {
 
 describe('GET /internal/item-sales', () => {
   it('gives another service the units sold of each dish by day', async () => {
+    venueId = randomUUID();
     await sell(MONDAY, 2);
     await sell(TUESDAY, 1);
     await sell(TUESDAY, 3);
