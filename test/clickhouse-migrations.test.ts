@@ -46,6 +46,7 @@ describe('ClickHouse migrations', () => {
       '0005_item_sales_daily.sql',
       '0006_hourly_load.sql',
       '0007_order_number.sql',
+      '0008_app_events.sql',
     ]);
     expect(await engineOf('order_facts')).toContain('ReplacingMergeTree(version)');
     expect(await engineOf('channel_tallies')).toContain('ReplacingMergeTree(version)');

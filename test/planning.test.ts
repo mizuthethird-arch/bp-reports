@@ -17,7 +17,7 @@ import { createFactsService } from '../src/application/facts.service.js';
 import { createPlanning, recordPlanning } from '../src/application/planning.service.js';
 import { createAnalytics, type Analytics } from '../src/infrastructure/analytics.js';
 import { runClickhouseMigrations } from '../src/infrastructure/clickhouse-migrations.js';
-import { event, orderCancelled, orderPlaced, testClickhouse } from './helpers.js';
+import { event, orderCancelled, orderPlaced, testClickhouse, noBrowsers } from './helpers.js';
 
 const WEEK = { from: '2026-12-07', to: '2026-12-13' };
 const MONDAY = '2026-12-07T12:00:00.000Z';
@@ -65,6 +65,7 @@ beforeEach(async () => {
 
 const app = () =>
   buildApp({
+    ...noBrowsers,
     serviceName: 'bp-reports',
     broker: {} as Broker,
     logger: createLogger('silent'),

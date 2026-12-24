@@ -13,6 +13,13 @@ Reports of Bar Praza. Reads order and payment events from RabbitMQ and keeps one
 
 Bar and table tickets publish no `order.created`: they count from their first status event, and their revenue from `order.collected`.
 
+## What the browsers send
+
+- `POST /api/v1/analytics/events` counts a step of the public web: page, menu, product, cart, checkout and order. It keeps the step, the page, the language and the time in `analytics.app_events` for 13 months. No cookie, address or id of the person is read or kept, so it needs no consent.
+- `POST /api/v1/analytics/errors` writes an error of the public web or the panel to the log, without emails or query strings.
+
+Both also count in the metrics `bp_app_events_total` and `bp_app_errors_total`, and are limited per address with `ANALYTICS_EVENTS_PER_IP_PER_MINUTE` (120) and `ANALYTICS_ERRORS_PER_IP_PER_MINUTE` (20).
+
 ## Run
 
 | Command                   | Does                                                                               |
