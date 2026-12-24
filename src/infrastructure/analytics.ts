@@ -226,7 +226,7 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
   }
 
   return {
-    writeAppEvent: (event) => insert('analytics.app_events', [{ ...event }]),
+    writeAppEvent: (event) => insert('analytics.app_events', [{ ...event, at: event.at.toISOString() }]),
 
     async writeFact(fact, target = 'live') {
       await insert(FACTS[target], [
