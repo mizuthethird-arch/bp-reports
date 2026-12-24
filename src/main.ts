@@ -1,11 +1,14 @@
 import {
+  byIp,
   createAuth,
   createBroker,
   createLogger,
   createPool,
   createSessionDenylist,
+  createValkeyStore,
   listenForShutdown,
   pingDb,
+  rateLimit,
 } from '@barpraza/service-kit';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -52,6 +55,9 @@ const auth = createAuth({
 const periods = createPeriodReports({ analytics });
 const ops = createOpsExports({ opsUrl: config.OPS_URL, getServiceToken: auth.getServiceToken });
 
+const limits = createValkeyStore(valkey);
+const perMinute = (name: string, limit: number) => rateLimit(limits, [{ name, limit, windowMs: 60_000, key: byIp }]);
+
 const app = buildApp({
   serviceName: config.SERVICE_NAME,
   broker,
@@ -61,6 +67,11 @@ const app = buildApp({
   periods,
   exports: createExports({ analytics, periods, ops }),
   planning: createPlanning({ pool, analytics, now: () => new Date() }),
+  appEvents: analytics,
+  analyticsLimits: {
+    events: perMinute('analytics-events-ip', config.ANALYTICS_EVENTS_PER_IP_PER_MINUTE),
+    errors: perMinute('analytics-errors-ip', config.ANALYTICS_ERRORS_PER_IP_PER_MINUTE),
+  },
   venueId: config.VENUE_ID,
   now: () => new Date(),
   csrf: { cookieName: config.CSRF_COOKIE, allowedOrigins: config.CSRF_ALLOWED_ORIGINS },

@@ -76,6 +76,15 @@ export interface OrderLine {
   qty: number;
 }
 
+/** One step of the funnel of the public web. */
+export interface AppEvent {
+  venue_id: string;
+  name: string;
+  page: string;
+  lang: string;
+  at: Date;
+}
+
 /** The live tables, or the copies a rebuild fills. */
 export type Target = 'live' | 'shadow';
 
@@ -83,6 +92,7 @@ const FACTS = { live: 'analytics.order_facts', shadow: 'analytics.order_facts_re
 const LINES = { live: 'analytics.order_lines', shadow: 'analytics.order_lines_rebuild' };
 
 export interface Analytics {
+  writeAppEvent(event: AppEvent): Promise<void>;
   writeLines(fact: OrderFact, lines: OrderLine[], target?: Target): Promise<void>;
   /** Empty copies of order_facts and order_lines that a rebuild fills before it swaps them in. */
   createShadow(): Promise<void>;
@@ -216,6 +226,8 @@ export function createAnalytics(client: ClickHouseClient): Analytics {
   }
 
   return {
+    writeAppEvent: (event) => insert('analytics.app_events', [{ ...event }]),
+
     async writeFact(fact, target = 'live') {
       await insert(FACTS[target], [
         {

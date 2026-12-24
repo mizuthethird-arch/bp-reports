@@ -10,6 +10,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { noBrowsers } from './helpers.js';
 import type { TodayReport } from '../src/application/today-report.service.js';
 
 const REPORT: TodayReport = {
@@ -31,6 +32,7 @@ let app: ReturnType<typeof buildApp>;
 beforeAll(async () => {
   jwks = await startTestJwks();
   app = buildApp({
+    ...noBrowsers,
     serviceName: 'bp-reports',
     broker,
     logger: createLogger('silent'),

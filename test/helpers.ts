@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ClickHouseClient } from '@clickhouse/client';
+import type { AppAnalyticsRoutesDeps } from '../src/http/app-analytics.js';
 import { createClickhouse } from '../src/infrastructure/clickhouse.js';
 
 /** The ClickHouse the global setup started. */
@@ -66,3 +67,9 @@ export function orderPlaced(venueId: string, orderId: string, at: string, order:
     locale: 'es',
   });
 }
+
+/** What buildApp needs for the routes of the browsers, for the tests of the other routes. */
+export const noBrowsers: Pick<AppAnalyticsRoutesDeps, 'appEvents' | 'analyticsLimits'> = {
+  appEvents: { writeAppEvent: () => Promise.resolve() },
+  analyticsLimits: { events: (_req, _res, next) => next(), errors: (_req, _res, next) => next() },
+};

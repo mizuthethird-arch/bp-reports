@@ -3,6 +3,7 @@ import { BAR_PRAZA_VENUE_ID, expectMatchesOpenApi, startTestJwks, type TestJwks 
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { noBrowsers } from './helpers.js';
 import type { PeriodReports } from '../src/application/period-reports.service.js';
 
 const ORIGIN = 'https://bp.localhost';
@@ -42,6 +43,7 @@ let app: ReturnType<typeof buildApp>;
 beforeAll(async () => {
   jwks = await startTestJwks();
   app = buildApp({
+    ...noBrowsers,
     serviceName: 'bp-reports',
     broker,
     logger: createLogger('silent'),
