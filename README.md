@@ -4,14 +4,14 @@ Reports of Bar Praza. Reads order and payment events from RabbitMQ and keeps one
 
 ## How it works
 
-1. The consumer listens on the queue `reports.events`, bound to `order.*`, `payment.succeeded` and `payment.refunded`. The MySQL inbox makes each message count once.
+1. The consumer listens on the queue `reports.events`, bound to `order.*`, `ticket.settled`, `payment.succeeded` and `payment.refunded`. The MySQL inbox makes each message count once.
 2. Each event is merged into the order's state in MySQL (`order_states`, row locked in the inbox transaction). The status follows the newest event time, so late or repeated events change nothing.
 3. The merged row is written whole to `analytics.order_facts`, a `ReplacingMergeTree(version)` ordered by `(venue_id, order_id)`. Reads use `FINAL`.
 4. The business day is the Madrid date, and the night until 02:00 belongs to the day before, as in bp-ordering.
 
 `GET /reports/today` reports the counts by status, the revenue (cancelled orders left out, also when cancelled after collection), the app sales, the average ticket, and `app_vs_whatsapp`, which stays `pending` until the WhatsApp count was entered on each of the last 7 days (`analytics.channel_tallies`).
 
-Bar and table tickets publish no `order.created`: they count from their first status event, and their revenue from `order.collected`.
+Bar, table and phone bills publish no `order.created`: they count from their first event, and total, channel, number, business day and dishes come with `ticket.settled` when the bill is paid. A `ticket.settled` whose business day is no real day is refused and ends in `reports.events.dlq`.
 
 ## What the browsers send
 

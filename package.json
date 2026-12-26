@@ -23,7 +23,7 @@
     "rebuild:dev": "tsx src/rebuild.ts"
   },
   "dependencies": {
-    "@barpraza/contracts": "0.79.0",
+    "@barpraza/contracts": "0.85.0",
     "@barpraza/service-kit": "0.12.6",
     "@clickhouse/client": "1.25.0",
     "@opentelemetry/api": "1.10.0",

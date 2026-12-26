@@ -7,6 +7,7 @@ import type { Analytics } from '../infrastructure/analytics.js';
 export const REPORTS_QUEUE = 'reports.events';
 export const REPORTS_BINDINGS = [
   'order.*',
+  'ticket.settled',
   'payment.succeeded',
   'payment.refunded',
   'cost.snapshot_updated',

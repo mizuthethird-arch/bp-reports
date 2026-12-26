@@ -1,5 +1,6 @@
 import type { EventEnvelope } from '@barpraza/service-kit';
 import type { PoolConnection } from 'mysql2/promise';
+import { isDay } from '../domain/business-clock.js';
 import { applyOrderEvent, type OrderFactEvent } from '../domain/order-fact.js';
 import type { Analytics } from '../infrastructure/analytics.js';
 import {
@@ -37,6 +38,19 @@ async function toFactEvent(event: EventEnvelope, tx: PoolConnection): Promise<Or
       return { ...base, type: event.type, orderId: event.data.order_id };
     case 'order.collected':
       return { ...base, type: event.type, orderId: event.data.order_id, totalCents: event.data.total_cents };
+    case 'ticket.settled':
+      // The contract takes any text as the day, and a wrong one would put the sale on a day nobody looks at.
+      if (!isDay(event.data.business_date)) throw new Error('ticket.settled without a real business date');
+      return {
+        ...base,
+        type: event.type,
+        orderId: event.data.order_id,
+        channel: event.data.channel,
+        totalCents: event.data.total_cents,
+        businessDate: event.data.business_date,
+        placedAt: event.data.placed_at,
+        number: event.data.number,
+      };
     case 'payment.succeeded':
       await savePayment(tx, event.data.payment_id, event.data.order_id);
       return { ...base, type: event.type, orderId: event.data.order_id, amountCents: event.data.amount_cents };
@@ -62,7 +76,9 @@ export function createFactsService(deps: FactsDeps): FactsService {
       const fact = applyOrderEvent(await loadOrderState(tx, change.orderId), change);
       await saveOrderState(tx, fact);
       await deps.analytics.writeFact(fact);
-      if (event.type === 'order.created') await deps.analytics.writeLines(fact, event.data.items ?? []);
+      if (event.type === 'order.created' || event.type === 'ticket.settled') {
+        await deps.analytics.writeLines(fact, event.data.items ?? []);
+      }
     },
   };
 }
