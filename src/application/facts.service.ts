@@ -1,7 +1,7 @@
 import type { EventEnvelope } from '@barpraza/service-kit';
 import type { PoolConnection } from 'mysql2/promise';
-import { isDay } from '../domain/business-clock.js';
 import { applyOrderEvent, type OrderFactEvent } from '../domain/order-fact.js';
+import { isDate } from '../domain/period.js';
 import type { Analytics } from '../infrastructure/analytics.js';
 import {
   loadOrderState,
@@ -40,7 +40,7 @@ async function toFactEvent(event: EventEnvelope, tx: PoolConnection): Promise<Or
       return { ...base, type: event.type, orderId: event.data.order_id, totalCents: event.data.total_cents };
     case 'ticket.settled':
       // The contract takes any text as the day, and a wrong one would put the sale on a day nobody looks at.
-      if (!isDay(event.data.business_date)) throw new Error('ticket.settled without a real business date');
+      if (!isDate(event.data.business_date)) throw new Error('ticket.settled without a real business date');
       return {
         ...base,
         type: event.type,

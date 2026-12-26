@@ -16,11 +16,6 @@ export function shiftDate(date: string, days: number): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** Whether a text is a real day written YYYY-MM-DD: "2026-02-30" is not. */
-export function isDay(text: string): boolean {
-  return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(text) && shiftDate(text, 0) === text;
-}
-
 /** The Madrid business date of an instant, as ordering counts it: until the 02:00 close, the night belongs to the previous day. */
 export function businessDate(at: Date): string {
   const parts = Object.fromEntries(formatter.formatToParts(at).map((part) => [part.type, part.value]));
