@@ -14,7 +14,7 @@ export interface OrderFact {
   placedAt: string;
   pickupAt: string;
   readyAt: string;
-  /** The order number of its business day; 0 until order.created arrives. */
+  /** The order number of its business day; 0 until order.created or ticket.settled arrives. */
   number: number;
 }
 
@@ -30,6 +30,14 @@ export type OrderFactEvent =
   | (EventBase & { type: 'order.status_changed'; to: string })
   | (EventBase & { type: 'order.cancelled' })
   | (EventBase & { type: 'order.collected'; totalCents: number })
+  | (EventBase & {
+      type: 'ticket.settled';
+      channel: string;
+      totalCents: number;
+      businessDate: string;
+      placedAt: string;
+      number: number;
+    })
   | (EventBase & { type: 'payment.succeeded' | 'payment.refunded'; amountCents: number });
 
 function emptyFact(event: OrderFactEvent): OrderFact {
@@ -82,6 +90,14 @@ function applyChange(fact: OrderFact, event: OrderFactEvent): OrderFact {
       return withStatus(fact, 'cancelled', event.occurredAt);
     case 'order.collected':
       return withStatus({ ...fact, totalCents: event.totalCents }, 'collected', event.occurredAt);
+    case 'ticket.settled': {
+      const { channel, totalCents, businessDate: day, placedAt, number } = event;
+      return withStatus(
+        { ...fact, channel, totalCents, businessDate: day, placedAt, number },
+        'paid',
+        event.occurredAt,
+      );
+    }
     case 'payment.succeeded':
       return { ...fact, paidCents: fact.paidCents + event.amountCents };
     case 'payment.refunded':
