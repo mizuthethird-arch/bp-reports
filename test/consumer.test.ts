@@ -8,7 +8,7 @@ import { createTodayReport } from '../src/application/today-report.service.js';
 import { REPORTS_BINDINGS, REPORTS_QUEUE, startReportsConsumer } from '../src/consumers/reports.consumer.js';
 import { createAnalytics, type Analytics } from '../src/infrastructure/analytics.js';
 import { runClickhouseMigrations } from '../src/infrastructure/clickhouse-migrations.js';
-import { event, orderCreated, statusChanged, testClickhouse } from './helpers.js';
+import { event, orderCreated, statusChanged, testClickhouse, ticketSettled } from './helpers.js';
 
 const NOON = '2026-12-09T12:00:00.000Z';
 
@@ -71,15 +71,31 @@ async function eventually(check: () => Promise<boolean>): Promise<void> {
   throw new Error('condition not met in time');
 }
 
+/** Takes the messages out of the dead letter queue until this one is there. */
+async function deadLettered(messageId: string): Promise<boolean> {
+  const channel = await broker.channel();
+  try {
+    let message = await channel.get(`${REPORTS_QUEUE}.dlq`, { noAck: true });
+    while (message) {
+      if (message.properties.messageId === messageId) return true;
+      message = await channel.get(`${REPORTS_QUEUE}.dlq`, { noAck: true });
+    }
+    return false;
+  } finally {
+    await channel.close();
+  }
+}
+
 describe('reports consumer', () => {
-  it('listens on reports.events for orders, payments, costs and forecasts', () => {
+  it('listens on reports.events for orders, settled tickets, payments, costs and forecasts', () => {
     expect(REPORTS_QUEUE).toBe('reports.events');
-    expect(REPORTS_BINDINGS).toEqual([
-      'order.*',
-      'payment.succeeded',
-      'payment.refunded',
+    expect([...REPORTS_BINDINGS].sort()).toEqual([
       'cost.snapshot_updated',
       'forecast.updated',
+      'order.*',
+      'payment.refunded',
+      'payment.succeeded',
+      'ticket.settled',
     ]);
   });
 
@@ -181,4 +197,63 @@ describe('reports consumer', () => {
     await publishEvent(promoted);
     await eventually(async () => (await totalOrders(venueId)) === 1);
   });
+
+  it('takes a settled ticket into the sales of its day', async () => {
+    const venueId = randomUUID();
+    const day = '2026-12-09';
+    await publishEvent(
+      ticketSettled(venueId, randomUUID(), NOON, { totalCents: 1850, businessDate: day, placedAt: NOON }),
+    );
+    await eventually(async () => (await analytics.dayTotals(venueId, day)).revenueCents === 1850);
+  });
+
+  it('changes nothing when the same settled ticket comes again after a refund', async () => {
+    const venueId = randomUUID();
+    const id = randomUUID();
+    const paymentId = randomUUID();
+    const day = '2026-12-09';
+    const items = [{ variant_id: 'v-pulpo', name: 'Pulpo', qty: 2 }];
+    const settled = ticketSettled(venueId, id, NOON, { totalCents: 1850, businessDate: day, placedAt: NOON, items });
+    const payment = { payment_id: paymentId, order_id: id, method: 'cash', amount_cents: 1850 };
+    const refund = { refund_id: randomUUID(), payment_id: paymentId, amount_cents: 350 };
+    const read = async () => ({
+      orders: await analytics.ordersForExport(venueId, day, day),
+      dishes: await analytics.topProducts(venueId, day, day, 5),
+      paid: await analytics.paidCents(venueId, id),
+    });
+
+    await publishEvent(settled);
+    await eventually(async () => (await read()).orders.length === 1);
+    await publishEvent(event('payment.succeeded', venueId, NOON, payment));
+    await eventually(async () => (await read()).paid === 1850);
+    await publishEvent(event('payment.refunded', venueId, NOON, refund));
+    await eventually(async () => (await read()).paid === 1500);
+    const before = await read();
+    expect(before).toMatchObject({ orders: [{ totalCents: 1850 }], dishes: [{ variantId: 'v-pulpo', qty: 2 }] });
+
+    await publishEvent(settled);
+    const marker = randomUUID();
+    await publishEvent(orderCreated(marker, randomUUID(), NOON, 100));
+    await eventually(async () => (await totalOrders(marker)) === 1);
+    expect(await read()).toEqual(before);
+    const [rows] = await db.pool.query('SELECT COUNT(*) AS n FROM inbox WHERE message_id = ?', [settled.id]);
+    expect(rows).toEqual([{ n: 1 }]);
+  });
+
+  it.each(['2026-02-30', '26-12-2026'])(
+    'refuses a settled ticket of the day %s and takes the next one',
+    async (businessDate) => {
+      const venueId = randomUUID();
+      const badId = randomUUID();
+      const bad = ticketSettled(venueId, badId, NOON, { totalCents: 900, businessDate, placedAt: NOON });
+      await publishEvent(bad);
+      await eventually(() => deadLettered(bad.id));
+      const good = { totalCents: 700, businessDate: '2026-12-09', placedAt: NOON };
+      await publishEvent(ticketSettled(venueId, randomUUID(), NOON, good));
+      await eventually(async () => (await analytics.dayTotals(venueId, '2026-12-09')).revenueCents === 700);
+      expect(await analytics.ordersForExport(venueId, '2026-01-01', '2026-12-31')).toHaveLength(1);
+      const [rows] = await db.pool.query('SELECT 1 FROM order_states WHERE order_id = ?', [badId]);
+      expect(rows).toEqual([]);
+    },
+  );
 });

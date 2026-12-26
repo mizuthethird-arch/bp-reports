@@ -68,6 +68,28 @@ export function orderPlaced(venueId: string, orderId: string, at: string, order:
   });
 }
 
+export interface SettledTicket {
+  totalCents: number;
+  businessDate: string;
+  placedAt: string;
+  number?: number;
+  channel?: string;
+  items?: { variant_id: string; name: string; qty: number }[];
+}
+
+/** ticket.settled: a paid bill of the bar, a table or the phone. */
+export function ticketSettled(venueId: string, orderId: string, at: string, ticket: SettledTicket) {
+  return event('ticket.settled', venueId, at, {
+    order_id: orderId,
+    number: ticket.number ?? 1,
+    channel: ticket.channel ?? 'table',
+    business_date: ticket.businessDate,
+    total_cents: ticket.totalCents,
+    placed_at: ticket.placedAt,
+    items: ticket.items ?? [],
+  });
+}
+
 /** What buildApp needs for the routes of the browsers, for the tests of the other routes. */
 export const noBrowsers: Pick<AppAnalyticsRoutesDeps, 'appEvents' | 'analyticsLimits'> = {
   appEvents: { writeAppEvent: () => Promise.resolve() },
