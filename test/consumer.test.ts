@@ -240,7 +240,7 @@ describe('reports consumer', () => {
     expect(rows).toEqual([{ n: 1 }]);
   });
 
-  it.each(['2026-02-30', '26-12-2026'])(
+  it.each(['2026-02-30', '26-12-2026', '2026-12-9'])(
     'refuses a settled ticket of the day %s and takes the next one',
     async (businessDate) => {
       const venueId = randomUUID();
