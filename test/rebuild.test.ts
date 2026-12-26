@@ -161,6 +161,40 @@ describe('rebuildReadModel', () => {
     expect(await analytics.paidCents(venue, id)).toBe(600);
   });
 
+  it('keeps a never announced order after a refund when ordering was newer than its state', async () => {
+    const venue = randomUUID();
+    const id = randomUUID();
+    const payment = randomUUID();
+    await record(
+      statusChanged(venue, id, '2026-12-10T20:10:00.000Z', 'open', 'paid'),
+      event('payment.succeeded', venue, '2026-12-10T20:11:00.000Z', {
+        payment_id: payment,
+        order_id: id,
+        amount_cents: 1000,
+      }),
+    );
+    const ticket = {
+      ...entry(id, '#8', '2026-12-10T20:00:00.000Z', 'paid'),
+      venue_id: venue,
+      channel: 'bar',
+      ready_at: '2026-12-10T20:20:00.000Z',
+    };
+    const read = () => analytics.ordersForExport(venue, WEEK.from, WEEK.to);
+    const row = { number: 8, businessDate: '2026-12-10', channel: 'bar', status: 'paid', totalCents: 1000 };
+
+    await rebuildReadModel({ history: history([[ticket]], () => Promise.resolve()), analytics, pool: db.pool });
+    expect(await read()).toMatchObject([row]);
+    await record(
+      event('payment.refunded', venue, '2026-12-10T20:40:00.000Z', {
+        refund_id: randomUUID(),
+        payment_id: payment,
+        amount_cents: 400,
+      }),
+    );
+    expect(await read()).toMatchObject([row]);
+    expect(await analytics.paidCents(venue, id)).toBe(600);
+  });
+
   it('does not write the state of an order that needed no filling again', async () => {
     const id = randomUUID();
     const at = '2026-12-10T12:00:00.000Z';
