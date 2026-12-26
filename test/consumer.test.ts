@@ -215,7 +215,7 @@ describe('reports consumer', () => {
     const items = [{ variant_id: 'v-pulpo', name: 'Pulpo', qty: 2 }];
     const settled = ticketSettled(venueId, id, NOON, { totalCents: 1850, businessDate: day, placedAt: NOON, items });
     const payment = { payment_id: paymentId, order_id: id, method: 'cash', amount_cents: 1850 };
-    const refund = { refund_id: randomUUID(), payment_id: paymentId, amount_cents: 350 };
+    const refund = { refund_id: randomUUID(), payment_id: paymentId, order_id: id, method: 'cash', amount_cents: 350 };
     const read = async () => ({
       orders: await analytics.ordersForExport(venueId, day, day),
       dishes: await analytics.topProducts(venueId, day, day, 5),
