@@ -30,6 +30,7 @@ export interface RebuildResult {
 export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult> {
   const startedAt = await databaseNow(deps.pool);
   await deps.analytics.createShadow();
+  const filled = new Set<string>();
   let orders = 0;
   try {
     let after: string | null = null;
@@ -39,7 +40,11 @@ export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult
         const fact = await withTransaction(deps.pool, async (tx) => {
           const state = await loadOrderState(tx, entry.order_id);
           const merged = historyFact(entry, state);
-          if (state !== null && neverAnnounced(state)) await saveOrderState(tx, merged);
+          // The total of an open bill can still change, so only a closed one is stored.
+          if (state !== null && neverAnnounced(state) && entry.status !== 'open') {
+            await saveOrderState(tx, merged);
+            filled.add(entry.order_id);
+          }
           return merged;
         });
         await deps.analytics.writeFact(fact, 'shadow');
@@ -59,7 +64,8 @@ export async function rebuildReadModel(deps: RebuildDeps): Promise<RebuildResult
     const state = await withTransaction(deps.pool, (tx) => loadOrderState(tx, orderId));
     await deps.analytics.writeFact(state as OrderFact);
   }
-  await deps.analytics.copyShadowLines(changed);
+  // The lines of a filled order came fresh from ordering: its old ones may hold a voided dish.
+  await deps.analytics.copyShadowLines(changed.filter((id) => !filled.has(id)));
   await deps.analytics.dropShadow();
   return { orders, caughtUp: changed.length };
 }
